@@ -3,7 +3,8 @@ import pygame
 
 pygame.init()
 
-from constantes import LARGEUR, HAUTEUR, FPS, FOND
+from constantes import LARGEUR, HAUTEUR, FPS
+from fond import FondVideo
 from menu_V3 import Menu
 from jeu import Jeu
 from arene_V2 import Arene
@@ -11,6 +12,7 @@ from arene_V2 import Arene
 ecran = pygame.display.set_mode((LARGEUR, HAUTEUR))
 pygame.display.set_caption("A Slight Chance of Sawblades")
 horloge = pygame.time.Clock()
+fond = FondVideo("Background.mp4", LARGEUR, HAUTEUR)
 
 ecrans = {
     "menu": Menu(money=150, score=1200, quota=2000),
@@ -42,7 +44,8 @@ while True:
             actuel = action
 
     ecrans[actuel].mettre_a_jour()
-    ecran.fill(FOND)
+    fond.mettre_a_jour()
+    fond.dessiner(ecran)
     ecrans[actuel].dessiner(ecran)
     pygame.display.flip()
     horloge.tick(FPS)

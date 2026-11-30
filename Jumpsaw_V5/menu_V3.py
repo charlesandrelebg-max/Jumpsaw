@@ -1,5 +1,6 @@
 import pygame
-from constantes import COULEUR_TEXTE, COULEUR_BOUTON, COULEUR_BOUTON_SURVOL
+from constantes import (COULEUR_TEXTE, COULEUR_BOUTON,
+                        COULEUR_BOUTON_SURVOL, LARGEUR, HAUTEUR)
 
 
 class Menu:
@@ -10,10 +11,18 @@ class Menu:
         self.quota = quota
         self.police = pygame.font.Font(None, 36)
 
-        self.btn_new_game = pygame.Rect(275, 180, 250, 50)
-        self.btn_continue = pygame.Rect(275, 250, 250, 50)
-        self.btn_shop = pygame.Rect(275, 320, 250, 50)
-        self.btn_quit = pygame.Rect(275, 390, 250, 50)
+        # Tout est calculé à partir de LARGEUR et HAUTEUR : si tu changes la
+        # taille de la fenêtre dans constantes.py, les boutons suivent.
+        largeur_btn = int(LARGEUR * 0.6)   # 60 % de la largeur de la fenêtre
+        hauteur_btn = int(HAUTEUR * 0.07)  # 7 % de la hauteur
+        ecart = int(HAUTEUR * 0.095)       # distance entre le haut de 2 boutons
+        x = (LARGEUR - largeur_btn) // 2   # centrés horizontalement
+        y_depart = int(HAUTEUR * 0.25)     # premier bouton à 25 % de la hauteur
+
+        self.btn_new_game = pygame.Rect(x, y_depart, largeur_btn, hauteur_btn)
+        self.btn_continue = pygame.Rect(x, y_depart + ecart, largeur_btn, hauteur_btn)
+        self.btn_shop = pygame.Rect(x, y_depart + 2 * ecart, largeur_btn, hauteur_btn)
+        self.btn_quit = pygame.Rect(x, y_depart + 3 * ecart, largeur_btn, hauteur_btn)
 
     def dessiner_bouton(self, surface, rect, texte, souris_pos):
         couleur = COULEUR_BOUTON_SURVOL if rect.collidepoint(souris_pos) else COULEUR_BOUTON

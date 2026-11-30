@@ -2,7 +2,7 @@ import os
 import pygame
 
 # Les images sont cherchées dans le même dossier que ce fichier.
-DOSSIER = os.path.dirname(os.path.abspath(__file__))
+DOSSIER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 _cache = {}
 
 

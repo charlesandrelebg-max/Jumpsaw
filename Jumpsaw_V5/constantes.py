@@ -1,5 +1,5 @@
 # Valeurs partagées par tous les fichiers : on les change ici, une seule fois.
-LARGEUR, HAUTEUR = 800, 600
+LARGEUR, HAUTEUR = 414, 736
 FPS = 60
 
 FOND = (30, 30, 60)
