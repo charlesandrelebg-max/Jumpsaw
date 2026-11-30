@@ -5,6 +5,7 @@ from constantes import LARGEUR, HAUTEUR, COULEUR_TEXTE
 from sprites import charger
 
 GRAVITE = 0.45
+VALEUR_PIECE = 1  # argent gagné par pièce ramassée
 
 
 class Joueur:
@@ -12,6 +13,7 @@ class Joueur:
     VITESSE_AIR = 5    # vitesse en l'air, un peu plus rapide (entier : un Rect
                        # ne garde pas les décimales)
     NB_SAUTS = 2       # double saut
+    DELAI_ANIM = 6     # images d'écran entre deux sprites de l'animation de course
     # Les 2 sauts mis bout à bout montent jusqu'au milieu de la fenêtre : chaque saut
     # fait donc HAUTEUR / 2 / NB_SAUTS. Vitesse de départ : v = racine(2 * g * hauteur).
     HAUTEUR_SAUT = HAUTEUR / 2 / NB_SAUTS
@@ -24,6 +26,12 @@ class Joueur:
         self.img_immobile = charger("perso_immobile.png")
         self.img_saut = charger("perso_saut.png")
         self.img_mort = charger("perso_mort.png")
+        self.img_micourse_D = charger("perso_micourse_D.png")
+        self.img_micourse_G = charger("perso_micourse_G.png")
+        # animation de course : on alterne "course" et "mi-course"
+        self.frames_droite = [self.img_droite, self.img_micourse_D]
+        self.frames_gauche = [self.img_gauche, self.img_micourse_G]
+        self.anim = 0
 
         self.image = self.img_immobile
         self.rect = self.image.get_rect(midbottom=(x, y))
@@ -36,7 +44,7 @@ class Joueur:
 
     @property
     def hitbox(self):
-        # Rectangle un peu plus petit que le sprite (pour ramasser les caisses)
+        # Rectangle un peu plus petit que le sprite (pour ramasser les pièces)
         return self.rect.inflate(-8, -4)
 
     def aller_gauche(self, vitesse):
@@ -60,11 +68,12 @@ class Joueur:
             self.image = self.img_mort
         elif not self.au_sol:
             self.image = self.img_saut
-        elif self.direction == 1:
-            self.image = self.img_droite
-        elif self.direction == -1:
-            self.image = self.img_gauche
+        elif self.direction != 0:
+            self.anim += 1
+            frames = self.frames_droite if self.direction == 1 else self.frames_gauche
+            self.image = frames[(self.anim // self.DELAI_ANIM) % len(frames)]
         else:
+            self.anim = 0
             self.image = self.img_immobile
 
         # Les images n'ont pas toutes la même taille : on garde les pieds au même endroit
@@ -204,10 +213,10 @@ class Explosion:
                                max(1, round(3 * (1 - t))))
 
 
-class Caisse:
+class Piece:
     def __init__(self, plateformes):
-        self.rect = pygame.Rect(0, 0, 16, 16)
-        self.couleur = (255, 200, 0)
+        self.image = charger("coin.png")
+        self.rect = self.image.get_rect()
         self.repositionner(plateformes)
 
     def repositionner(self, plateformes):
@@ -216,11 +225,12 @@ class Caisse:
         self.rect.bottom = HAUTEUR - random.randint(0, 50)
 
     def dessiner(self, surface):
-        pygame.draw.rect(surface, self.couleur, self.rect)
+        surface.blit(self.image, self.rect)
 
 
 class Jeu:
-    def __init__(self):
+    def __init__(self, etat):
+        self.etat = etat  # argent partagé avec le menu et l'arène
         self.police = pygame.font.Font(None, 28)
         self.plateformes = []
         self.reinitialiser()
@@ -230,7 +240,7 @@ class Jeu:
         self.hamecons = []
         self.explosions = []
         self.franchis = set()  # hameçons que le joueur a franchis pendant le saut en cours
-        self.caisse = Caisse(self.plateformes)
+        self.piece = Piece(self.plateformes)
         self.score = 0
         self.temps = 0
         self.perdu = False
@@ -302,9 +312,9 @@ class Jeu:
             elif not etait_au_sol:  # on vient de retoucher le sol
                 self.exploser_franchis()
 
-        if self.joueur.hitbox.colliderect(self.caisse.rect):
-            self.score += 1
-            self.caisse.repositionner(self.plateformes)
+        if self.joueur.hitbox.colliderect(self.piece.rect):
+            self.etat.money += VALEUR_PIECE   # les pièces donnent de l'argent, pas du score
+            self.piece.repositionner(self.plateformes)
 
         for explosion in self.explosions[:]:
             explosion.mettre_a_jour()
@@ -312,14 +322,15 @@ class Jeu:
                 self.explosions.remove(explosion)
 
     def dessiner(self, surface):
-        self.caisse.dessiner(surface)
+        self.piece.dessiner(surface)
         self.joueur.dessiner(surface)
         for hamecon in self.hamecons:
             hamecon.dessiner(surface)
         for explosion in self.explosions:
             explosion.dessiner(surface)
 
-        surface.blit(self.police.render(f"Score : {self.score}", True, COULEUR_TEXTE), (20, 20))
+        texte = f"Score : {self.score}   |   Argent : {self.etat.money} $"
+        surface.blit(self.police.render(texte, True, COULEUR_TEXTE), (20, 20))
         if self.perdu:
             msg = self.police.render("Perdu ! R pour rejouer, Echap pour le menu", True, COULEUR_TEXTE)
             surface.blit(msg, msg.get_rect(center=(LARGEUR // 2, HAUTEUR // 2)))

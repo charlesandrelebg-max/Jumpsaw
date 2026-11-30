@@ -5,6 +5,7 @@ pygame.init()
 
 from constantes import LARGEUR, HAUTEUR, FPS
 from fond import FondVideo
+from etat import Etat
 from menu_V3 import Menu
 from jeu import Jeu
 from arene_V2 import Arene
@@ -14,10 +15,12 @@ pygame.display.set_caption("A Slight Chance of Sawblades")
 horloge = pygame.time.Clock()
 fond = FondVideo("Background.mp4", LARGEUR, HAUTEUR)
 
+etat = Etat(money=150, score=1200, quota=2000)  # partagé par tous les écrans
+
 ecrans = {
-    "menu": Menu(money=150, score=1200, quota=2000),
-    "jeu": Jeu(),
-    "arene": Arene(money=150, score=1200, quota=2000),
+    "menu": Menu(etat),
+    "jeu": Jeu(etat),
+    "arene": Arene(etat),
 }
 actuel = "menu"
 

@@ -24,10 +24,8 @@ class Objet:
 
 class Arene:
 
-    def __init__(self, money, score, quota):
-        self.money = money
-        self.score = score
-        self.quota = quota
+    def __init__(self, etat):
+        self.etat = etat
         self.police = pygame.font.Font(None, 36)
         self.objets = [Objet(400, 300), Objet(200, 400)]
 
@@ -58,17 +56,18 @@ class Arene:
             # Plafond (death zone)
             if obj.y - obj.rayon < LIMITE_DEATH_ZONE:
                 self.objets.remove(obj)
-                self.score -= 50
+                self.etat.score -= 50
                 print("Objet détruit par la death zone !")
 
     def augmenter_quota(self):
-        if self.quota == 0:
-            self.quota = 200
+        if self.etat.quota == 0:
+            self.etat.quota = 200
         else:
-            self.quota = self.quota * 2
+            self.etat.quota = self.etat.quota * 2
 
     def dessiner(self, surface):
-        info = f"Argent : {self.money} $   |   Score : {self.score}   |   Quota : {self.quota}"
+        e = self.etat
+        info = f"Argent : {e.money} $   |   Score : {e.score}   |   Quota : {e.quota}"
         surface.blit(self.police.render(info, True, COULEUR_TEXTE), (20, 20))
         pygame.draw.line(surface, (200, 50, 50), (0, LIMITE_DEATH_ZONE), (LARGEUR, LIMITE_DEATH_ZONE), 2)
         for obj in self.objets:
