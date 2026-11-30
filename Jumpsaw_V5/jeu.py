@@ -128,7 +128,7 @@ class Hamecon:
 
         self.x = random.randint(self.rayon, LARGEUR - self.rayon)
         self.y = self.rayon
-        angle_depart = math.radians(7)
+        angle_depart = math.radians(45)
         signe = random.choice([-1, 1])
         self.vx = signe * vitesse * math.sin(angle_depart)
         self.vy = vitesse * math.cos(angle_depart)

@@ -15,7 +15,7 @@ pygame.display.set_caption("A Slight Chance of Sawblades")
 horloge = pygame.time.Clock()
 fond = FondVideo("Background.mp4", LARGEUR, HAUTEUR)
 
-etat = Etat(money=150, score=1200, quota=2000)  # partagé par tous les écrans
+etat = Etat(money=0, score=0, quota=0)  # partagé par tous les écrans
 
 ecrans = {
     "menu": Menu(etat),
