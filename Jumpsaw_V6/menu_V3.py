@@ -69,11 +69,7 @@ class Menu:
         return redim(image, (largeur, hauteur))
 
     def gerer_evenement(self, event):
-<<<<<<< HEAD
-        """Renvoie "jeu" (nouvelle partie), "continuer", "quitter", ou None."""
-=======
-        """Renvoie le nom de l'écran à ouvrir ("jeu", "arene", "shop"), "quitter", ou None."""
->>>>>>> 4d15907b329293a40be8d67bdb4e79a8a03abe21
+        """Renvoie le nom de l'écran à ouvrir ("jeu", "continuer", "arene", "shop"), "quitter", ou None."""
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             for action, _, _, rect in self.boutons:
                 if rect.collidepoint(event.pos):
