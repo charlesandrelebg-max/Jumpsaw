@@ -235,14 +235,16 @@ class Hamecon:
 
 
 class Filet:
-    """Filet qui balaye rapidement le sol après un avertissement par flèches rouges."""
+    """Filet qui balaye rapidement le sol après un avertissement par flèches rouges.
+    Alterne entre gauche -> droite (direction=1) et droite -> gauche (direction=-1)."""
     DUREE_ALERTE = 85  # ~1,4 s d'avertissement avant le passage
     VITESSE = 10.5     # pixels par image (rapide)
 
     def __init__(self, direction=None):
         self.direction = direction if direction in (-1, 1) else random.choice([-1, 1])
         img = charger("filet.png", ECHELLE * 1.15)
-        self.image = pygame.transform.flip(img, True, False) if self.direction == -1 else img
+        # filet.png est orienté vers la gauche par défaut : on le retourne quand il va vers la droite
+        self.image = pygame.transform.flip(img, True, False) if self.direction == 1 else img
         self.mask = pygame.mask.from_surface(self.image)
 
         self.fleche = charger("Fleche_droite.png" if self.direction == 1 else "Fleche_gauche.png", 1.8)
@@ -284,7 +286,6 @@ class Filet:
 
     def dessiner(self, surface):
         if self.en_alerte:
-            # Clignotement de plus en plus rapide à l'approche du filet
             periode = 4 if self.alerte < 30 else 8
             if (self.age // periode) % 2 == 0:
                 y_fleche = HAUTEUR - self.image.get_height() // 2
@@ -294,7 +295,6 @@ class Filet:
                 else:
                     pos = (LARGEUR - 26 - decalage, y_fleche)
                 surface.blit(self.fleche, self.fleche.get_rect(center=pos))
-                # Deuxième flèche juste à côté pour bien marquer la direction
                 pos2 = (pos[0] + self.direction * 24, y_fleche)
                 surface.blit(self.fleche, self.fleche.get_rect(center=pos2))
             return
@@ -402,6 +402,7 @@ class Jeu:
         self.joueur = Joueur(LARGEUR // 2, HAUTEUR, self.etat.stats)
         self.hamecons = []
         self.filet = None
+        self.direction_filet = random.choice([-1, 1])  # alterne à chaque passage
         self.prochain_filet = random.randint(FILET_DELAI_MIN, FILET_DELAI_MAX)
         self.explosions = []
         self.pieces_lachees = []
@@ -603,11 +604,12 @@ class Jeu:
             self.hamecons.append(Hamecon(vitesse, echelle=self.etat.stats.echelle_scie))
             self.prochain_hamecon = intervalle
 
-        # gestion du filet qui balaye le sol
+        # gestion du filet qui balaye le sol (alterne gauche <-> droite)
         if self.filet is None:
             self.prochain_filet -= 1
             if self.prochain_filet <= 0:
-                self.filet = Filet()
+                self.filet = Filet(self.direction_filet)
+                self.direction_filet = -self.direction_filet
         else:
             self.filet.mettre_a_jour()
             if not self.filet.en_alerte and self.temps % 2 == 0:

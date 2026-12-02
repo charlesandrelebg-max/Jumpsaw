@@ -40,6 +40,9 @@ while True:
 
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             if actuel == "menu":
+                if ecrans["menu"].confirmation_ng:
+                    ecrans["menu"].confirmation_ng = False
+                    continue
                 quitter()
             etat.sauvegarder()
             actuel = "menu"
@@ -48,15 +51,17 @@ while True:
         action = ecrans[actuel].gerer_evenement(event)
         if action == "quitter":
             quitter()
+        elif action == "nouvelle_partie":
+            # New Game confirmé : efface la sauvegarde et repart à zéro
+            etat.reinitialiser()
+            ecrans["jeu"].reinitialiser()
+            actuel = "jeu"
         elif action == "continuer":
-            # Continue = reprendre la partie là où on l'a quittée (Echap).
-            # Si elle était perdue, il n'y a plus rien à reprendre : on repart à neuf.
+            # Continue = reprend la partie en cours, ou relance une partie avec le progrès actuel
             if ecrans["jeu"].perdu:
                 ecrans["jeu"].reinitialiser()
             actuel = "jeu"
         elif action in ecrans:
-            if action == "jeu":
-                ecrans["jeu"].reinitialiser()  # New Game = partie neuve
             actuel = action
 
     ecrans[actuel].mettre_a_jour()

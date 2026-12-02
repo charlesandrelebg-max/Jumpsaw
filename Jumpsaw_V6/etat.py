@@ -17,6 +17,14 @@ class Etat:
         self.stats = Stats()
         self.charger()
 
+    def reinitialiser(self):
+        """Efface toute la progression (argent, meilleur score, stats, pouvoirs) et sauvegarde."""
+        self.money = 0
+        self.score = 0
+        self.quota = 0
+        self.stats = Stats()
+        self.sauvegarder()
+
     def charger(self):
         """Charge la sauvegarde si elle existe."""
         if not os.path.isfile(self.fichier):
