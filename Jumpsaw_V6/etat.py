@@ -1,5 +1,14 @@
+<<<<<<< HEAD
 import json
 import os
+=======
+from stats import Stats
+
+class Etat:
+    """Données partagées par tous les écrans (argent, score, quota).
+    Il n'existe qu'UNE copie, créée dans main.py : quand le jeu ajoute de l'argent,
+    le menu et l'arène voient tout de suite la nouvelle valeur."""
+>>>>>>> 4d15907b329293a40be8d67bdb4e79a8a03abe21
 
 FICHIER_SAUVEGARDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sauvegarde.json")
 
@@ -13,6 +22,7 @@ class Etat:
         self.money = money
         self.score = score
         self.quota = quota
+<<<<<<< HEAD
         self.charger()
 
     def charger(self):
@@ -48,3 +58,6 @@ class Etat:
             self.sauvegarder()
             return True
         return False
+=======
+        self.stats = Stats()
+>>>>>>> 4d15907b329293a40be8d67bdb4e79a8a03abe21
