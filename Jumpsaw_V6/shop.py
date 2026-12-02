@@ -1,167 +1,228 @@
+import math
 import pygame
-from constantes import LARGEUR, HAUTEUR, COULEUR_TEXTE, COULEUR_BOUTON, COULEUR_BOUTON_SURVOL
+from constantes import LARGEUR, HAUTEUR, COULEUR_TEXTE
+from fond import Fond
+from sprites import charger
 from stats import CATALOGUE_STATS, CATALOGUE_OBJETS
 
 
+def _icone_redim(nom, taille_max):
+    """Charge un sprite pixel-art et le redimensionne sans déformation."""
+    img = charger(nom)
+    w, h = img.get_size()
+    if w == 0 or h == 0:
+        return img
+    echelle = min(taille_max / w, taille_max / h)
+    taille = (max(1, round(w * echelle)), max(1, round(h * echelle)))
+    redim = pygame.transform.smoothscale if echelle < 1 else pygame.transform.scale
+    return redim(img, taille)
+
+
 class Shop:
+    """Boutique visuelle directement posée sur shop1.png :
+    - 3 cadres en haut : 3 stats en rotation (PNG uniquement)
+    - Rond bleu en bas : 1 objet pouvoir en rotation (PNG qui flotte au-dessus)
+    - Panneau bleu central : affiche les infos de l'élément survolé + argent
+    """
+
     def __init__(self, etat):
         self.etat = etat
-        self.police_titre = pygame.font.Font(None, 32)
-        self.police = pygame.font.Font(None, 24)
+        self.police_titre = pygame.font.Font(None, 28)
+        self.police = pygame.font.Font(None, 22)
         self.police_petite = pygame.font.Font(None, 19)
 
-        self.onglet = "stats"  # "stats" ou "objets"
-        self.message = "Clique sur un objet en haut pour l'activer !"
+        self.fond = Fond("shop1.png", LARGEUR, HAUTEUR)
 
-        # Rectangles des emplacements d'inventaire (en haut)
-        self.rects_inventaire = []
-        largeur_slot = 82
-        espacement = 12
-        total_w = 4 * largeur_slot + 3 * espacement
-        x_depart = (LARGEUR - total_w) // 2
-        for i in range(4):
-            self.rects_inventaire.append(pygame.Rect(x_depart + i * (largeur_slot + espacement), 85, largeur_slot, 55))
+        # Préchargement des PNG
+        self.icones_stats = {
+            cle: _icone_redim(info["image"], 56)
+            for cle, info in CATALOGUE_STATS.items()
+        }
+        self.icones_objets = {
+            cle: _icone_redim(info["image"], 84)
+            for cle, info in CATALOGUE_OBJETS.items()
+        }
+        self.selecteur = pygame.transform.scale(charger("selecteur.png"), (82, 82))
 
-        # Onglets
-        self.rect_onglet_stats = pygame.Rect(20, 165, (LARGEUR - 50) // 2, 36)
-        self.rect_onglet_objets = pygame.Rect(30 + (LARGEUR - 50) // 2, 165, (LARGEUR - 50) // 2, 36)
+        # Positions alignées sur shop1.png (414 x 736)
+        # 3 cadres en haut (centres à 16%, 50%, 84% en X et 9.2% en Y)
+        self.centres_stats = [
+            (round(LARGEUR * 0.16), round(HAUTEUR * 0.092)),
+            (round(LARGEUR * 0.50), round(HAUTEUR * 0.092)),
+            (round(LARGEUR * 0.84), round(HAUTEUR * 0.092)),
+        ]
+        self.rects_stats = [
+            pygame.Rect(cx - 42, cy - 42, 84, 84)
+            for cx, cy in self.centres_stats
+        ]
 
-        # Bouton retour
-        self.rect_retour = pygame.Rect(LARGEUR // 2 - 80, HAUTEUR - 55, 160, 40)
+        # Panneau bleu central (entre les lanternes)
+        self.rect_panneau = pygame.Rect(
+            round(LARGEUR * 0.22),
+            round(HAUTEUR * 0.205),
+            round(LARGEUR * 0.56),
+            round(HAUTEUR * 0.245),
+        )
 
-    def _get_cartes_boutique(self):
-        """Génère dynamiquement les rectangles des articles de l'onglet actif."""
-        cartes = []
-        y = 215
-        catalogue = CATALOGUE_STATS if self.onglet == "stats" else CATALOGUE_OBJETS
-        for cle, info in catalogue.items():
-            rect = pygame.Rect(20, y, LARGEUR - 40, 72)
-            cartes.append((cle, info, rect))
-            y += 82
-        return cartes
+        # Rond bleu en bas : l'objet pouvoir flotte juste au-dessus
+        self.centre_objet = (round(LARGEUR * 0.50), round(HAUTEUR * 0.77))
+        self.rect_objet = pygame.Rect(
+            self.centre_objet[0] - 58,
+            self.centre_objet[1] - 58,
+            116,
+            116,
+        )
+
+        # Petit bouton Retour discret tout en bas
+        self.rect_retour = pygame.Rect(LARGEUR // 2 - 65, HAUTEUR - 42, 130, 30)
+
+        self.feedback = ""
+        self.feedback_timer = 0
+
+    def _set_feedback(self, texte):
+        self.feedback = texte
+        self.feedback_timer = 110
 
     def gerer_evenement(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             pos = event.pos
+            stats = self.etat.stats
 
-            # 1. Clic sur le bouton Retour
             if self.rect_retour.collidepoint(pos):
+                self.etat.sauvegarder()
                 return "menu"
 
-            # 2. Changement d'onglet
-            if self.rect_onglet_stats.collidepoint(pos):
-                self.onglet = "stats"
-                return None
-            if self.rect_onglet_objets.collidepoint(pos):
-                self.onglet = "objets"
-                return None
-
-            # 3. Clic sur un objet de l'inventaire en haut -> suppression + activation
-            for i, rect in enumerate(self.rects_inventaire):
-                if rect.collidepoint(pos) and i < len(self.etat.stats.inventaire):
-                    cle_activee = self.etat.stats.utiliser_objet(i)
-                    if cle_activee:
-                        nom = CATALOGUE_OBJETS[cle_activee]["nom"]
-                        self.message = f"Pouvoir activé : {nom} !"
-                    return None
-
-            # 4. Achat dans le catalogue
-            for cle, info, rect in self._get_cartes_boutique():
-                if rect.collidepoint(pos):
-                    if self.onglet == "stats":
-                        if self.etat.stats.niveaux[cle] >= info["max"]:
-                            self.message = "Niveau maximum atteint !"
-                        elif self.etat.stats.ameliorer_stat(cle, self.etat):
-                            self.message = f"{info['nom']} amélioré !"
-                        else:
-                            self.message = "Pas assez d'argent !"
+            # Clic sur l'une des 3 stats en haut
+            for i, rect in enumerate(self.rects_stats):
+                if i < len(stats.shop_stats) and rect.collidepoint(pos):
+                    cle = stats.shop_stats[i]
+                    info = CATALOGUE_STATS[cle]
+                    if cle in stats.shop_stats_achetees:
+                        self._set_feedback("Déjà acheté !")
+                    elif stats.niveaux[cle] >= info["max"]:
+                        self._set_feedback("Niveau MAX !")
+                    elif stats.ameliorer_stat(cle, self.etat):
+                        self.etat.sauvegarder()
+                        self._set_feedback(f"{info['nom']} +1 !")
                     else:
-                        if len(self.etat.stats.inventaire) >= self.etat.stats.MAX_INVENTAIRE:
-                            self.message = "Inventaire plein (clique en haut) !"
-                        elif self.etat.stats.acheter_objet(cle, self.etat):
-                            self.message = f"{info['nom']} ajouté en haut !"
-                        else:
-                            self.message = "Pas assez d'argent !"
+                        self._set_feedback("Pas assez d'argent !")
                     return None
+
+            # Clic sur l'objet pouvoir sur le rond en bas
+            if self.rect_objet.collidepoint(pos) and stats.shop_objet is not None:
+                if stats.shop_objet_achete:
+                    self._set_feedback("Reviens après une game !")
+                elif stats.acheter_objet_shop(self.etat):
+                    self.etat.sauvegarder()
+                    nom = CATALOGUE_OBJETS[stats.shop_objet]["nom"]
+                    self._set_feedback(f"{nom} activé !")
+                else:
+                    self._set_feedback("Pas assez d'argent !")
+                return None
         return None
 
     def mettre_a_jour(self):
-        pass
+        if self.feedback_timer > 0:
+            self.feedback_timer -= 1
+            if self.feedback_timer == 0:
+                self.feedback = ""
+
+    def _dessiner_lignes_panneau(self, surface, lignes):
+        """Affiche des lignes centrées dans le panneau bleu central."""
+        y = self.rect_panneau.y + 14
+        for texte, police, couleur in lignes:
+            surf = police.render(texte, True, couleur)
+            surface.blit(surf, surf.get_rect(centerx=self.rect_panneau.centerx, top=y))
+            y += surf.get_height() + 7
 
     def dessiner(self, surface):
         souris = pygame.mouse.get_pos()
         stats = self.etat.stats
+        t = pygame.time.get_ticks() / 1000.0
 
-        # En-tête : Argent et titre
-        txt_argent = self.police_titre.render(f"BOUTIQUE   |   {self.etat.money} $", True, COULEUR_TEXTE)
-        surface.blit(txt_argent, (20, 20))
+        # 1. Fond shop1.png brut (aucun menu par-dessus)
+        self.fond.dessiner(surface)
 
-        # Sous-titre inventaire
-        lbl_inv = self.police_petite.render("Inventaire (cliquer pour activer avant de jouer) :", True, (200, 220, 255))
-        surface.blit(lbl_inv, (20, 62))
+        survol_info = None
 
-        # 4 emplacements d'inventaire en haut
-        for i, rect in enumerate(self.rects_inventaire):
-            pygame.draw.rect(surface, (20, 20, 45), rect, border_radius=8)
-            pygame.draw.rect(surface, (100, 140, 200), rect, 2, border_radius=8)
-
-            if i < len(stats.inventaire):
-                cle = stats.inventaire[i]
-                obj = CATALOGUE_OBJETS[cle]
-                couleur = obj["couleur"]
-                if rect.collidepoint(souris):
-                    pygame.draw.rect(surface, (60, 60, 110), rect, border_radius=8)
-                pygame.draw.rect(surface, couleur, rect, 2, border_radius=8)
-                txt_code = self.police.render(obj["code"], True, couleur)
-                surface.blit(txt_code, txt_code.get_rect(center=rect.center))
-            else:
-                txt_vide = self.police_petite.render("Vide", True, (90, 90, 120))
-                surface.blit(txt_vide, txt_vide.get_rect(center=rect.center))
-
-        # Affichage des pouvoirs déjà activés
-        if stats.pouvoirs_actifs:
-            noms_actifs = [CATALOGUE_OBJETS[c]["code"] for c in stats.pouvoirs_actifs]
-            txt_actifs = self.police_petite.render("Actifs : " + ", ".join(noms_actifs), True, (120, 255, 150))
-            surface.blit(txt_actifs, (20, 145))
-
-        # Onglets
-        for rect, label, mode in [(self.rect_onglet_stats, "Capacités (Stats)", "stats"),
-                                  (self.rect_onglet_objets, "Objets (Pouvoirs)", "objets")]:
-            actif = (self.onglet == mode)
-            coul = COULEUR_BOUTON_SURVOL if actif else COULEUR_BOUTON
-            pygame.draw.rect(surface, coul, rect, border_radius=8)
-            if actif:
-                pygame.draw.rect(surface, COULEUR_TEXTE, rect, 2, border_radius=8)
-            t = self.police.render(label, True, COULEUR_TEXTE)
-            surface.blit(t, t.get_rect(center=rect.center))
-
-        # Cartes d'achat
-        for cle, info, rect in self._get_cartes_boutique():
+        # 2. Les 3 stats dans les cadres en haut (PNG uniquement)
+        for i, cle in enumerate(stats.shop_stats):
+            cx, cy = self.centres_stats[i]
+            rect = self.rects_stats[i]
             survol = rect.collidepoint(souris)
-            pygame.draw.rect(surface, COULEUR_BOUTON_SURVOL if survol else COULEUR_BOUTON, rect, border_radius=10)
-            pygame.draw.rect(surface, (80, 100, 180), rect, 1, border_radius=10)
+            achetee = cle in stats.shop_stats_achetees
 
-            if self.onglet == "stats":
-                niv = stats.niveaux[cle]
-                niv_max = info["max"]
-                titre = f"{info['nom']} (Niv. {niv}/{niv_max})"
-                prix_txt = "MAX" if niv >= niv_max else f"{stats.prix_stat(cle)} $"
+            # Flottement léger au repos, sautillement vif au survol
+            if survol:
+                dy = -abs(math.sin(t * 9.5)) * 11
             else:
-                titre = info["nom"]
-                prix_txt = f"{info['prix']} $"
+                dy = math.sin(t * 2.5 + i * 1.4) * 2.5
 
-            surface.blit(self.police.render(titre, True, COULEUR_TEXTE), (rect.x + 12, rect.y + 10))
-            surface.blit(self.police_petite.render(info["desc"], True, (190, 200, 220)), (rect.x + 12, rect.y + 40))
+            icone = self.icones_stats[cle]
+            if achetee:
+                icone = icone.copy()
+                icone.set_alpha(80)
+            surface.blit(icone, icone.get_rect(center=(cx, round(cy + dy))))
 
-            txt_prix = self.police_titre.render(prix_txt, True, (255, 220, 80))
-            surface.blit(txt_prix, txt_prix.get_rect(midright=(rect.right - 15, rect.centery)))
+            if survol:
+                surface.blit(self.selecteur, self.selecteur.get_rect(center=(cx, cy)))
+                info = CATALOGUE_STATS[cle]
+                niv = stats.niveaux[cle]
+                prix = "VENDU" if achetee else ("MAX" if niv >= info["max"] else f"{stats.prix_stat(cle)} $")
+                survol_info = [
+                    (info["nom"], self.police_titre, COULEUR_TEXTE),
+                    (info["desc"], self.police_petite, (215, 225, 245)),
+                    (f"Niveau {niv} / {info['max']}", self.police_petite, (150, 210, 255)),
+                    (prix, self.police_titre, (255, 220, 80)),
+                ]
 
-        # Message de retour d'action
-        msg_surf = self.police_petite.render(self.message, True, (255, 230, 150))
-        surface.blit(msg_surf, msg_surf.get_rect(center=(LARGEUR // 2, HAUTEUR - 75)))
+        # 3. L'objet pouvoir qui flotte au-dessus du rond bleu en bas
+        cle_obj = stats.shop_objet
+        if cle_obj is not None:
+            cx, cy = self.centre_objet
+            survol = self.rect_objet.collidepoint(souris)
+            achete = stats.shop_objet_achete
 
-        # Bouton Retour
-        coul_retour = COULEUR_BOUTON_SURVOL if self.rect_retour.collidepoint(souris) else COULEUR_BOUTON
-        pygame.draw.rect(surface, coul_retour, self.rect_retour, border_radius=8)
-        txt_ret = self.police.render("Retour Menu", True, COULEUR_TEXTE)
+            if survol and not achete:
+                dy = -abs(math.sin(t * 9.5)) * 14
+            else:
+                dy = math.sin(t * 2.6) * 5
+
+            icone = self.icones_objets[cle_obj]
+            if achete:
+                icone = icone.copy()
+                icone.set_alpha(70)
+            surface.blit(icone, icone.get_rect(center=(cx, round(cy + dy))))
+
+            if survol:
+                info = CATALOGUE_OBJETS[cle_obj]
+                nb = stats.pouvoirs.get(cle_obj, 0)
+                prix = "VENDU" if achete else f"{stats.prix_objet(cle_obj)} $"
+                survol_info = [
+                    (info["nom"], self.police_titre, info["couleur"]),
+                    (info["desc"], self.police_petite, (215, 225, 245)),
+                    (f"Possédé : x{nb}", self.police_petite, (150, 255, 180)),
+                    (prix, self.police_titre, (255, 220, 80)),
+                ]
+
+        # 4. Contenu du panneau bleu central (infos survol ou état par défaut)
+        if survol_info is not None:
+            self._dessiner_lignes_panneau(surface, survol_info)
+        elif self.feedback:
+            self._dessiner_lignes_panneau(surface, [
+                (f"{self.etat.money} $", self.police_titre, (255, 220, 80)),
+                (self.feedback, self.police, (130, 255, 160)),
+                ("Survole un objet", self.police_petite, (190, 205, 230)),
+            ])
+        else:
+            self._dessiner_lignes_panneau(surface, [
+                ("BOUTIQUE", self.police_titre, COULEUR_TEXTE),
+                (f"Argent : {self.etat.money} $", self.police, (255, 220, 80)),
+                ("Survole les objets", self.police_petite, (190, 205, 230)),
+                ("pour voir l'effet", self.police_petite, (190, 205, 230)),
+            ])
+
+        # 5. Retour discret en bas (ou Echap)
+        coul_ret = (255, 230, 120) if self.rect_retour.collidepoint(souris) else COULEUR_TEXTE
+        txt_ret = self.police.render("< Retour (Echap)", True, coul_ret)
         surface.blit(txt_ret, txt_ret.get_rect(center=self.rect_retour.center))

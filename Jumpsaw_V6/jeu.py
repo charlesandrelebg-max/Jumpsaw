@@ -6,7 +6,7 @@ from sprites import charger
 from effets import Particules, TexteFlottant, Tremblement
 from combo import Combo, SEUIL_ROUGE
 from sons import Sons
-from stats import GRAVITE, CATALOGUE_OBJETS
+from stats import GRAVITE
 
 # ---------------------------- réglages ----------------------------
 ECHELLE = 1.6          # taille de base du personnage, des hameçons et des pièces
@@ -22,6 +22,10 @@ INTERVALLE_DEPART = 90   # 1,5 s entre deux hameçons au début
 INTERVALLE_MIN = 36      # 0,6 s au rythme maximum
 VITESSE_DEPART = 3.0     # vitesse initiale des hameçons
 VITESSE_MAX = 5.8        # vitesse maximale des hameçons
+
+# filet qui balaye le sol
+FILET_DELAI_MIN = 480    # 8 s minimum entre deux filets
+FILET_DELAI_MAX = 840    # 14 s maximum entre deux filets
 
 # couleurs des particules (R, G, B)
 POUSSIERE = [(205, 195, 175), (170, 160, 145)]
@@ -44,6 +48,7 @@ class Joueur:
         self.NB_SAUTS = stats.nb_sauts
         self.FORCE_SAUT = stats.force_saut * DYNAMISME_SAUT
         self.glissade = stats.glissade_active
+        self.bonus_glissade = stats.bonus_glissade
 
         echelle = ECHELLE * stats.echelle_joueur
         self.img_droite = charger("perso_course_D.png", echelle)
@@ -71,17 +76,6 @@ class Joueur:
         self.buffer_saut = 0    # compte à rebours du jump buffer
         self.direction = 0      # -1 gauche, 0 immobile, 1 droite
         self.mort = False
-
-    def appliquer_nouveaux_pouvoirs(self):
-        """Met à jour le joueur si un objet est activé en cours de partie."""
-        ancien_max = self.NB_SAUTS
-        self.NB_SAUTS = self.stats.nb_sauts
-        if self.NB_SAUTS > ancien_max:
-            self.sauts_restants += (self.NB_SAUTS - ancien_max)
-        self.VITESSE = self.stats.vitesse_sol * DYNAMISME
-        self.VITESSE_AIR = self.stats.vitesse_air * DYNAMISME
-        self.FORCE_SAUT = self.stats.force_saut * DYNAMISME_SAUT
-        self.glissade = self.stats.glissade_active
 
     @property
     def hitbox(self):
@@ -145,7 +139,7 @@ class Joueur:
         # Si le pouvoir "glissade" est actif, le joueur conserve son élan au sol
         if self.glissade and self.au_sol:
             if cible_vx != 0:
-                self.vx = cible_vx * 1.35
+                self.vx = cible_vx * self.bonus_glissade
             else:
                 self.vx *= 0.92
                 if abs(self.vx) < 0.2:
@@ -187,8 +181,7 @@ class Hamecon:
 
         self.angle = 0           # sert uniquement à l'affichage, pas à la trajectoire
         self.a_rebondi = False
-        self.cote = 0            # côté du joueur quand il est au-dessus : -1 gauche, 1 droite, 0 inconnu
-        self.condamne = False    # True = le joueur l'a franchi : il va exploser (affiché en rouge)
+        self.condamne = False    # True = le joueur a sauté au-dessus : il va exploser (rouge)
         self.image_rouge = self._teinter_rouge(self.image_base)
         self._maj_image()
 
@@ -238,6 +231,74 @@ class Hamecon:
         return self.mask.overlap(joueur.mask, decalage) is not None
 
     def dessiner(self, surface):
+        surface.blit(self.image, self.rect)
+
+
+class Filet:
+    """Filet qui balaye rapidement le sol après un avertissement par flèches rouges."""
+    DUREE_ALERTE = 85  # ~1,4 s d'avertissement avant le passage
+    VITESSE = 10.5     # pixels par image (rapide)
+
+    def __init__(self, direction=None):
+        self.direction = direction if direction in (-1, 1) else random.choice([-1, 1])
+        img = charger("filet.png", ECHELLE * 1.15)
+        self.image = pygame.transform.flip(img, True, False) if self.direction == -1 else img
+        self.mask = pygame.mask.from_surface(self.image)
+
+        self.fleche = charger("Fleche_droite.png" if self.direction == 1 else "Fleche_gauche.png", 1.8)
+        self.alerte = self.DUREE_ALERTE
+        self.age = 0
+
+        if self.direction == 1:
+            self.x = float(-self.image.get_width())
+        else:
+            self.x = float(LARGEUR)
+        self.rect = self.image.get_rect(bottomleft=(round(self.x), HAUTEUR))
+
+    @property
+    def en_alerte(self):
+        return self.alerte > 0
+
+    def mettre_a_jour(self):
+        self.age += 1
+        if self.alerte > 0:
+            self.alerte -= 1
+            return
+        self.x += self.VITESSE * self.direction
+        self.rect.bottomleft = (round(self.x), HAUTEUR)
+
+    def est_fini(self):
+        if self.en_alerte:
+            return False
+        if self.direction == 1:
+            return self.rect.left > LARGEUR
+        return self.rect.right < 0
+
+    def touche(self, joueur):
+        if self.en_alerte:
+            return False
+        if not self.rect.colliderect(joueur.rect):
+            return False
+        decalage = (joueur.rect.x - self.rect.x, joueur.rect.y - self.rect.y)
+        return self.mask.overlap(joueur.mask, decalage) is not None
+
+    def dessiner(self, surface):
+        if self.en_alerte:
+            # Clignotement de plus en plus rapide à l'approche du filet
+            periode = 4 if self.alerte < 30 else 8
+            if (self.age // periode) % 2 == 0:
+                y_fleche = HAUTEUR - self.image.get_height() // 2
+                decalage = int(math.sin(self.age * 0.35) * 6)
+                if self.direction == 1:
+                    pos = (26 + decalage, y_fleche)
+                else:
+                    pos = (LARGEUR - 26 - decalage, y_fleche)
+                surface.blit(self.fleche, self.fleche.get_rect(center=pos))
+                # Deuxième flèche juste à côté pour bien marquer la direction
+                pos2 = (pos[0] + self.direction * 24, y_fleche)
+                surface.blit(self.fleche, self.fleche.get_rect(center=pos2))
+            return
+
         surface.blit(self.image, self.rect)
 
 
@@ -331,21 +392,17 @@ class Jeu:
         self.etat = etat
         self.police = pygame.font.Font(None, 28)
         self.police_petite = pygame.font.Font(None, 24)
-        self.police_inv = pygame.font.Font(None, 18)
         self.police_grande = pygame.font.Font(None, 40)
         self.plateformes = []
         self.combo = Combo()
         self.sons = Sons()
-
-        # Mini-emplacements d'inventaire cliquables sous la barre de combo
-        self.rects_inventaire = [
-            pygame.Rect(20 + i * 68, 92, 62, 26) for i in range(4)
-        ]
         self.reinitialiser()
 
     def reinitialiser(self):
         self.joueur = Joueur(LARGEUR // 2, HAUTEUR, self.etat.stats)
         self.hamecons = []
+        self.filet = None
+        self.prochain_filet = random.randint(FILET_DELAI_MIN, FILET_DELAI_MAX)
         self.explosions = []
         self.pieces_lachees = []
         self.franchis = set()
@@ -373,20 +430,11 @@ class Jeu:
                 elif not self.perdu:
                     self.joueur.buffer_saut = JUMP_BUFFER
             if event.key == pygame.K_r and self.perdu:
-                self.etat.stats.reinitialiser_pouvoirs_partie()
                 self.reinitialiser()
         elif event.type == pygame.KEYUP:
             if event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_z):
                 if self.joueur.vy < 0:
                     self.joueur.vy *= 0.55
-
-        # Permet de cliquer sur un objet de l'inventaire pendant la partie
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not self.perdu:
-            for i, rect in enumerate(self.rects_inventaire):
-                if rect.collidepoint(event.pos) and i < len(self.etat.stats.inventaire):
-                    self.etat.stats.utiliser_objet(i)
-                    self.joueur.appliquer_nouveaux_pouvoirs()
-                    break
         return None
 
     # --------------------------- effets ---------------------------
@@ -444,7 +492,8 @@ class Jeu:
         self.combo.perdre()
         self.sons.jouer("mort")
         self.etat.maj_meilleur_score(self.score)
-        self.etat.stats.reinitialiser_pouvoirs_partie()
+        # Rotation du shop (nouvel objet pouvoir + 3 nouvelles stats) à chaque fin de partie
+        self.etat.stats.renouveler_shop()
         self.etat.sauvegarder()
 
     def maj_effets(self):
@@ -469,23 +518,17 @@ class Jeu:
 
     # ------------------------ règles du jeu ------------------------
     def detecter_passages(self):
+        """Dès que le joueur passe au-dessus d'un hameçon, celui-ci est condamné
+        (même si le joueur retombe du même côté)."""
         j = self.joueur.rect
         for h in self.hamecons:
-            if j.bottom > h.rect.centery:
-                h.cote = 0
+            if h in self.franchis:
                 continue
-            dx = j.centerx - h.rect.centerx
-            if dx == 0:
-                continue
-            cote = 1 if dx > 0 else -1
-            if h.cote != 0 and cote != h.cote:
-                if h in self.franchis:
-                    self.franchis.remove(h)
-                    h.set_condamne(False)
-                else:
+            if j.bottom <= h.rect.centery:
+                marge = (j.width + h.rect.width) * 0.55
+                if abs(j.centerx - h.rect.centerx) <= marge:
                     self.franchis.add(h)
                     h.set_condamne(True)
-            h.cote = cote
 
     def exploser_franchis(self):
         a_explose = False
@@ -525,8 +568,6 @@ class Jeu:
             self.sons.jouer("explosion")
 
         self.franchis.clear()
-        for h in self.hamecons:
-            h.cote = 0
 
     def ramasser_pieces(self):
         if self.joueur.hitbox.colliderect(self.piece.rect):
@@ -561,6 +602,23 @@ class Jeu:
             intervalle, vitesse = self.parametres_difficulte()
             self.hamecons.append(Hamecon(vitesse, echelle=self.etat.stats.echelle_scie))
             self.prochain_hamecon = intervalle
+
+        # gestion du filet qui balaye le sol
+        if self.filet is None:
+            self.prochain_filet -= 1
+            if self.prochain_filet <= 0:
+                self.filet = Filet()
+        else:
+            self.filet.mettre_a_jour()
+            if not self.filet.en_alerte and self.temps % 2 == 0:
+                self.particules.emettre(self.filet.rect.centerx, HAUTEUR, 2, POUSSIERE,
+                                        vitesse=(1, 3), angle=HAUT, taille=(3, 6),
+                                        vie=(10, 18), gravite=0.05)
+            if self.filet.touche(self.joueur):
+                self.mourir()
+            elif self.filet.est_fini():
+                self.filet = None
+                self.prochain_filet = random.randint(FILET_DELAI_MIN, FILET_DELAI_MAX)
 
         for hamecon in self.hamecons[:]:
             hamecon.deplacer()
@@ -597,6 +655,8 @@ class Jeu:
         self.joueur.dessiner(surface)
         for hamecon in self.hamecons:
             hamecon.dessiner(surface)
+        if self.filet is not None:
+            self.filet.dessiner(surface)
         for explosion in self.explosions:
             explosion.dessiner(surface)
         self.particules.dessiner(surface)
@@ -612,16 +672,6 @@ class Jeu:
         texte = f"Score : {self.score} (Max {self.etat.score})  |  {self.etat.money} $"
         surface.blit(self.police.render(texte, True, COULEUR_TEXTE), (20, 20))
         self.combo.dessiner(surface)
-
-        # Affichage de l'inventaire cliquable en haut de l'écran de jeu
-        for i, rect in enumerate(self.rects_inventaire):
-            if i < len(self.etat.stats.inventaire):
-                cle = self.etat.stats.inventaire[i]
-                obj = CATALOGUE_OBJETS[cle]
-                pygame.draw.rect(surface, (20, 20, 50), rect, border_radius=5)
-                pygame.draw.rect(surface, obj["couleur"], rect, 1, border_radius=5)
-                t = self.police_inv.render(obj["code"], True, obj["couleur"])
-                surface.blit(t, t.get_rect(center=rect.center))
 
         if self.perdu:
             msg = self.police.render("Perdu ! R pour rejouer, Echap pour le menu", True, COULEUR_TEXTE)

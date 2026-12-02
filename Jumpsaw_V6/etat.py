@@ -27,6 +27,7 @@ class Etat:
             self.money = int(donnees.get("money", self.money))
             self.score = int(donnees.get("score", self.score))
             self.quota = int(donnees.get("quota", self.quota))
+            self.stats.depuis_dict(donnees.get("stats", {}))
         except (OSError, ValueError, TypeError) as e:
             print(f"[SAUVEGARDE] Impossible de lire {self.fichier} : {e}")
 
@@ -36,6 +37,7 @@ class Etat:
             "money": self.money,
             "score": self.score,
             "quota": self.quota,
+            "stats": self.stats.vers_dict(),
         }
         try:
             with open(self.fichier, "w", encoding="utf-8") as f:

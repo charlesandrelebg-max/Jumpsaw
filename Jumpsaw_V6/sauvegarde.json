@@ -1,0 +1,20 @@
+{
+  "money": 69,
+  "score": 79,
+  "quota": 0,
+  "stats": {
+    "niveaux": {
+      "saut": 2,
+      "vitesse": 2,
+      "taille": 4,
+      "aimant": 4
+    },
+    "pouvoirs": {
+      "triple_saut": 2,
+      "double_score": 0,
+      "double_pieces": 0,
+      "petite_scie": 1,
+      "glissade": 2
+    }
+  }
+}
