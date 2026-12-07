@@ -123,12 +123,12 @@ while True:
         elif action == "nouvelle_partie":
             def _reset():
                 etat.reinitialiser()
-                ecrans["jeu"].reinitialiser()
+                ecrans["jeu"].reinitialiser(compter_game=True)
             aller_vers("jeu", avant=_reset)
         elif action == "continuer":
             def _cont():
-                if ecrans["jeu"].perdu:
-                    ecrans["jeu"].reinitialiser()
+                if ecrans["jeu"].perdu or etat.nb_games == 0:
+                    ecrans["jeu"].reinitialiser(compter_game=True)
                 ecrans["jeu"].en_pause = False
             aller_vers("jeu", avant=_cont)
         elif action in ecrans:

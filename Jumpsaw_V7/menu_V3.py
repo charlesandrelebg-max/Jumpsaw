@@ -4,11 +4,11 @@ from constantes import COULEUR_TEXTE, LARGEUR, HAUTEUR, COULEUR_BOUTON, COULEUR_
 from sprites import charger
 from police import police_pixel
 
-TITRE_IMAGE = "titre.png"   # image du titre (128x64) dans assets
-BOB_AMPLITUDE = 6           # le titre monte et descend de +/- 6 pixels
-BOB_PERIODE = 2.4           # secondes pour un aller-retour vertical
-TILT_MAX = 4                # le titre penche de +/- 4 degrés
-TILT_PERIODE = 3.1          # secondes pour un aller-retour d'inclinaison
+TITRE_IMAGE = "titre.png"
+BOB_AMPLITUDE = 6
+BOB_PERIODE = 2.4
+TILT_MAX = 4
+TILT_PERIODE = 3.1
 
 
 class Menu:
@@ -19,11 +19,9 @@ class Menu:
         self.police_popup = police_pixel(24)
         self.police_petite = police_pixel(19)
 
-        # Titre : juste sous le bandeau du haut, les boutons viennent sous lui.
         self.titre = self.charger_titre()
         self.titre_rect = self.titre.get_rect(midtop=(LARGEUR // 2, int(HAUTEUR * 0.09)))
 
-        # Continue en premier, puis New Game, Shop, Exit
         self.boutons = []
         y = self.titre_rect.bottom + int(HAUTEUR * 0.04)
         ecart = int(HAUTEUR * 0.03)
@@ -38,7 +36,6 @@ class Menu:
             self.boutons.append((action, image, survol, rect))
             y = rect.bottom + ecart
 
-        # Fenêtre de confirmation pour New Game
         self.confirmation_ng = False
         self.rect_popup = pygame.Rect(LARGEUR // 2 - 170, HAUTEUR // 2 - 85, 340, 170)
         self.rect_oui = pygame.Rect(self.rect_popup.left + 25, self.rect_popup.bottom - 55, 130, 38)
@@ -72,7 +69,6 @@ class Menu:
         return redim(image, (largeur, hauteur))
 
     def gerer_evenement(self, event):
-        """Renvoie "continuer", "nouvelle_partie", "shop", "quitter", ou None."""
         if self.confirmation_ng:
             if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 self.confirmation_ng = False
@@ -101,19 +97,16 @@ class Menu:
     def dessiner(self, surface):
         souris_pos = pygame.mouse.get_pos()
 
-        # Bandeau supérieur
         e = self.etat
         info = f"Argent : {e.money} $   |   Max : {e.score}"
         surface.blit(self.police.render(info, True, COULEUR_TEXTE), (20, 20))
 
         self.dessiner_titre(surface)
 
-        # Boutons
         for _, image, survol, rect in self.boutons:
             survole = not self.confirmation_ng and rect.collidepoint(souris_pos)
             surface.blit(survol if survole else image, rect)
 
-        # Popup de confirmation New Game
         if self.confirmation_ng:
             surface.blit(self.voile, (0, 0))
             pygame.draw.rect(surface, (20, 18, 52), self.rect_popup, border_radius=12)

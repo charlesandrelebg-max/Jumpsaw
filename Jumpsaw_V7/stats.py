@@ -4,7 +4,6 @@ from constantes import HAUTEUR
 
 GRAVITE = 0.45
 
-# Catalogue des améliorations permanentes (Stats - affichées dans les 3 cadres en haut du shop)
 CATALOGUE_STATS = {
     "saut": {
         "nom": "Hauteur de saut",
@@ -40,7 +39,6 @@ CATALOGUE_STATS = {
     },
 }
 
-# Catalogue des objets pouvoirs (1 seul en vente par shop sur le rond en bas, empilables)
 CATALOGUE_OBJETS = {
     "triple_saut": {
         "nom": "Saut Bonus",
@@ -89,13 +87,9 @@ class Stats:
     """Gère les stats permanentes, les pouvoirs empilables et la rotation du shop."""
 
     def __init__(self):
-        # Niveaux des stats permanentes
         self.niveaux = {cle: 0 for cle in CATALOGUE_STATS}
-
-        # Nombre d'achats de chaque objet pouvoir (actifs immédiatement et empilables)
         self.pouvoirs = {cle: 0 for cle in CATALOGUE_OBJETS}
 
-        # Offre actuelle du shop (change à chaque fin de partie)
         self.shop_stats = []
         self.shop_stats_achetees = set()
         self.shop_objet = None
@@ -104,16 +98,13 @@ class Stats:
 
     @property
     def total_objets(self):
-        """Nombre total d'objets pouvoirs possédés."""
         return sum(self.pouvoirs.values())
 
     @property
     def total_achats(self):
-        """Nombre total d'achats (stats + objets pouvoirs)."""
         return sum(self.niveaux.values()) + self.total_objets
 
     def renouveler_shop(self):
-        """Tire 3 stats aléatoires pour les 3 cadres du haut et 1 objet pouvoir pour le rond du bas."""
         cles_stats = list(CATALOGUE_STATS.keys())
         self.shop_stats = random.sample(cles_stats, min(3, len(cles_stats)))
         self.shop_stats_achetees = set()
@@ -125,13 +116,11 @@ class Stats:
         self.shop_objet_achete = False
 
     def prix_stat(self, cle):
-        """Le prix augmente avec le niveau de la stat ET le nombre total d'objets possédés."""
         info = CATALOGUE_STATS[cle]
         niv = self.niveaux[cle]
         return int(info["prix_base"] * (info["mult_prix"] ** niv) * (1.12 ** self.total_objets))
 
     def prix_objet(self, cle):
-        """Le prix augmente fortement avec le nombre total d'objets possédés (+ bonus si doublon)."""
         info = CATALOGUE_OBJETS[cle]
         nb_meme = self.pouvoirs.get(cle, 0)
         return int(info["prix"] * (1.28 ** self.total_objets) * (1.15 ** nb_meme))
@@ -149,7 +138,6 @@ class Stats:
         return False
 
     def acheter_objet_shop(self, etat):
-        """Achète l'objet pouvoir actuellement en vitrine (1 seul par shop)."""
         if self.shop_objet is None or self.shop_objet_achete:
             return False
         cle = self.shop_objet
@@ -178,8 +166,6 @@ class Stats:
         for cle in CATALOGUE_OBJETS:
             if cle in pouvoirs:
                 self.pouvoirs[cle] = max(0, int(pouvoirs[cle]))
-
-    # --- Calculs des valeurs finales appliquées au jeu (équilibrées) ---
 
     @property
     def nb_sauts(self):

@@ -3,11 +3,13 @@ import math
 import pygame
 from constantes import LARGEUR, HAUTEUR, COULEUR_TEXTE
 from sprites import charger
+from fond import Fond
 from effets import Particules, TexteFlottant, Tremblement
 from combo import Combo, SEUIL_ROUGE
 from sons import Sons
 from stats import GRAVITE
 from police import police_pixel
+from boss_pecheur import Pecheur
 
 # ---------------------------- réglages ----------------------------
 ECHELLE = 1.6          # taille de base du personnage, des hameçons et des pièces
@@ -186,12 +188,10 @@ class Joueur:
             self.sauts_restants = self.NB_SAUTS
             self.coyote_timer = COYOTE_TIME
             if not etait_au_sol and self.impact > 3.5:
-                # Écrasement proportionnel à la force de l'atterrissage
                 force = min(0.32, self.impact * 0.025)
                 self.scale_x = 1.0 + force
                 self.scale_y = 1.0 - force * 0.85
         elif etait_au_sol and self.vy >= 0:
-            # Vient de quitter le sol sans sauter : active le coyote time
             self.coyote_timer = COYOTE_TIME
 
         self.choisir_image()
@@ -210,8 +210,10 @@ class Joueur:
 class Hamecon:
     VITESSE_ROTATION = 8
 
-    def __init__(self, vitesse, echelle=1.0):
-        self.image_base = charger("Hamecon.png", ECHELLE * echelle)
+    def __init__(self, vitesse, echelle=1.0, est_bombe=False):
+        self.est_bombe = est_bombe
+        nom_sprite = "bombe.png" if est_bombe else "Hamecon.png"
+        self.image_base = charger(nom_sprite, ECHELLE * echelle)
         self.rayon = self.image_base.get_width() // 2
 
         self.x = random.randint(self.rayon, LARGEUR - self.rayon)
@@ -279,10 +281,11 @@ class Hamecon:
 class Filet:
     """Filet qui balaye rapidement le sol après un avertissement par flèches rouges."""
     DUREE_ALERTE = 85
+    VITESSE = 10.5
 
-    def __init__(self, direction=None, vitesse=10.5):
+    def __init__(self, direction=None, multiplicateur_vitesse=1.0):
         self.direction = direction if direction in (-1, 1) else random.choice([-1, 1])
-        self.vitesse = vitesse
+        self.vitesse = self.VITESSE * multiplicateur_vitesse
         img = charger("filet.png", ECHELLE * 1.15)
         self.image = pygame.transform.flip(img, True, False) if self.direction == 1 else img
         self.mask = pygame.mask.from_surface(self.image)
@@ -427,14 +430,17 @@ class PieceLachee:
 class Jeu:
     def __init__(self, etat):
         self.etat = etat
-        self.police = police_pixel(24)
+        self.police = police_pixel(22)
         self.police_petite = police_pixel(20)
-        self.police_grande = police_pixel(36)
+        self.police_grande = police_pixel(34)
         self.plateformes = []
         self.combo = Combo()
         self.sons = Sons()
 
-        # Image Game Over (game_ova.png) redimensionnée proprement
+        # Fond spécifique affiché durant le combat contre le boss
+        self.fond_boss = Fond("pecheur 3.png", LARGEUR, HAUTEUR)
+
+        # Image Game Over (game_ova.png)
         img_go = charger("game_ova.png")
         w, h = img_go.get_size()
         echelle = max(1, min(int(LARGEUR * 0.80) // max(1, w), 4))
@@ -443,9 +449,9 @@ class Jeu:
         self.voile = pygame.Surface((LARGEUR, HAUTEUR), pygame.SRCALPHA)
         self.voile.fill((0, 0, 0, 175))
 
-        self.reinitialiser()
+        self.reinitialiser(compter_game=False)
 
-    def reinitialiser(self):
+    def reinitialiser(self, compter_game=True):
         self.joueur = Joueur(LARGEUR // 2, HAUTEUR, self.etat.stats)
         self.hamecons = []
         self.filet = None
@@ -464,14 +470,23 @@ class Jeu:
         self.record_initial = self.etat.score
         self.record_annonce = False
         self.temps = 0
+        self.boss = None
+        self.multiplicateur_vitesse_ennemis = 1.0
+        self.bonus_apparitions = 0
         self.prochain_hamecon = INTERVALLE_DEPART
         self.perdu = False
         self.en_pause = False
 
-        # Statistiques de la partie (pour l'écran de fin)
+        # Statistiques de la partie (écran de fin)
         self.hamecons_detruits = 0
         self.meilleur_combo = 0
         self.pieces_gagnees = 0
+        self.boss_battus = 0
+
+        if compter_game:
+            self.etat.nb_games += 1
+            self.etat.sauvegarder()
+            self.verifier_apparition_boss()
 
     # ------------------------- événements -------------------------
     def gerer_evenement(self, event):
@@ -491,10 +506,9 @@ class Jeu:
                 elif not self.perdu:
                     self.joueur.buffer_saut = JUMP_BUFFER
             if event.key == pygame.K_r and self.perdu:
-                self.reinitialiser()
+                self.reinitialiser(compter_game=True)
         elif event.type == pygame.KEYUP and not self.en_pause:
             if event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_z):
-                # Relâcher tôt = saut court
                 if self.joueur.vy < 0:
                     self.joueur.vy *= 0.55
         return None
@@ -571,14 +585,40 @@ class Jeu:
             if e.est_finie():
                 self.explosions.remove(e)
 
-    # ------------------------ difficulté ------------------------
+    # ------------------------ difficulté & boss ------------------------
     def parametres_difficulte(self):
         secondes = self.temps / 60.0
         progression = min(1.0, secondes / 110.0 + self.score / 220.0)
-        intervalle = round(INTERVALLE_DEPART - (INTERVALLE_DEPART - INTERVALLE_MIN) * progression)
-        vitesse = VITESSE_DEPART + (VITESSE_MAX - VITESSE_DEPART) * progression
-        vitesse_filet = 10.0 + 3.5 * progression
-        return intervalle, vitesse, vitesse_filet, progression
+        facteur_app = 1.0 + self.bonus_apparitions * 0.2
+        intervalle = max(
+            18,
+            round((INTERVALLE_DEPART - (INTERVALLE_DEPART - INTERVALLE_MIN) * progression) / facteur_app),
+        )
+        vitesse = (VITESSE_DEPART + (VITESSE_MAX - VITESSE_DEPART) * progression) * self.multiplicateur_vitesse_ennemis
+        return intervalle, vitesse
+
+    def spawn_hamecon(self, vitesse, autoriser_bombe=False):
+        est_bombe = autoriser_bombe and (random.random() < 0.35)
+        self.hamecons.append(
+            Hamecon(vitesse, echelle=self.etat.stats.echelle_scie, est_bombe=est_bombe)
+        )
+
+    def verifier_apparition_boss(self):
+        if self.boss is None and self.etat.nb_games > 0 and self.etat.nb_games % 5 == 0:
+            self.boss = Pecheur(multiplicateur_vitesse=self.multiplicateur_vitesse_ennemis)
+            self.texte(LARGEUR // 2, HAUTEUR // 3, "LE PÊCHEUR APPROCHE !", (255, 95, 95), grand=True)
+            self.tremblement.secouer(8)
+
+    def gerer_victoire_boss(self):
+        if self.boss is not None and self.boss.est_vaincu:
+            self.boss = None
+            self.boss_battus += 1
+            self.multiplicateur_vitesse_ennemis *= 1.18
+            self.bonus_apparitions += 1
+            self.score += 50
+            self.etat.maj_meilleur_score(self.score)
+            self.tremblement.secouer(10)
+            self.texte(LARGEUR // 2, HAUTEUR // 3, "BOSS BATTU ! +50 PTS", (120, 255, 160), grand=True)
 
     # ------------------------ règles du jeu ------------------------
     def detecter_passages(self):
@@ -602,6 +642,10 @@ class Jeu:
             self.hamecons.remove(h)
             self.hamecons_detruits += 1
             cx, cy = h.rect.center
+
+            if h.est_bombe and self.boss is not None:
+                self.boss.subir_degats(1)
+                self.texte(cx, cy - 28, "-1 PV BOSS !", (255, 80, 80), grand=True)
 
             ancien, nouveau = self.combo.ajouter()
             self.meilleur_combo = max(self.meilleur_combo, self.combo.compteur)
@@ -662,21 +706,21 @@ class Jeu:
         self.joueur.deplacer(touches, self.plateformes)
         self.effets_deplacement(etait_au_sol)
 
-        intervalle, vitesse, vitesse_filet, progression = self.parametres_difficulte()
+        intervalle, vitesse = self.parametres_difficulte()
 
-        # apparition progressive des hameçons (parfois 2 d'un coup à haute difficulté)
+        # Apparition des hameçons (avec possibilité de bombe pendant le boss)
         self.prochain_hamecon -= 1
         if self.prochain_hamecon <= 0:
-            self.hamecons.append(Hamecon(vitesse, echelle=self.etat.stats.echelle_scie))
-            if progression > 0.45 and random.random() < (progression - 0.35) * 0.55:
-                self.hamecons.append(Hamecon(vitesse * 0.95, echelle=self.etat.stats.echelle_scie))
+            nb_spawns = 1 + (self.bonus_apparitions // 2)
+            for _ in range(nb_spawns):
+                self.spawn_hamecon(vitesse, autoriser_bombe=(self.boss is not None))
             self.prochain_hamecon = intervalle
 
-        # gestion du filet qui balaye le sol (plus rapide et fréquent avec le temps)
+        # Gestion du filet
         if self.filet is None:
             self.prochain_filet -= 1
             if self.prochain_filet <= 0:
-                self.filet = Filet(self.direction_filet, vitesse=vitesse_filet)
+                self.filet = Filet(self.direction_filet, self.multiplicateur_vitesse_ennemis)
                 self.direction_filet = -self.direction_filet
         else:
             self.filet.mettre_a_jour()
@@ -688,9 +732,11 @@ class Jeu:
                 self.mourir()
             elif self.filet.est_fini():
                 self.filet = None
-                delai_min = max(240, round(FILET_DELAI_MIN * (1.0 - 0.45 * progression)))
-                delai_max = max(420, round(FILET_DELAI_MAX * (1.0 - 0.45 * progression)))
-                self.prochain_filet = random.randint(delai_min, delai_max)
+                self.prochain_filet = random.randint(FILET_DELAI_MIN, FILET_DELAI_MAX)
+
+        if self.boss is not None and not self.perdu:
+            self.boss.mettre_a_jour(self)
+            self.gerer_victoire_boss()
 
         for hamecon in self.hamecons[:]:
             hamecon.deplacer()
@@ -709,7 +755,6 @@ class Jeu:
             elif not etait_au_sol:
                 self.exploser_franchis()
 
-            # Jump buffer : déclenche le saut immédiatement si appuyé juste avant l'atterrissage
             if self.joueur.au_sol and self.joueur.buffer_saut > 0:
                 reussi, _ = self.joueur.sauter()
                 if reussi:
@@ -738,11 +783,11 @@ class Jeu:
         surface.blit(self.voile, (0, 0))
 
         # Image game_ova.png en haut
-        rect_go = self.img_game_over.get_rect(centerx=LARGEUR // 2, top=int(HAUTEUR * 0.14))
+        rect_go = self.img_game_over.get_rect(centerx=LARGEUR // 2, top=int(HAUTEUR * 0.12))
         surface.blit(self.img_game_over, rect_go)
 
         # Panneau de statistiques
-        cadre = pygame.Rect(LARGEUR // 2 - 165, rect_go.bottom + 24, 330, 235)
+        cadre = pygame.Rect(LARGEUR // 2 - 168, rect_go.bottom + 20, 336, 265)
         pygame.draw.rect(surface, (20, 18, 52), cadre, border_radius=8)
         pygame.draw.rect(surface, COULEUR_TEXTE, cadre, 2, border_radius=8)
 
@@ -751,24 +796,30 @@ class Jeu:
         lignes = [
             (f"Score : {self.score}", (255, 225, 90)),
             (f"Meilleur : {self.etat.score}", COULEUR_TEXTE),
+            (f"Partie : #{self.etat.nb_games}", (180, 230, 255)),
             (f"Temps : {temps_str}", (210, 225, 245)),
             (f"Hamecons detruits : {self.hamecons_detruits}", (255, 130, 100)),
+            (f"Boss battus : {self.boss_battus}", (255, 110, 140)),
             (f"Meilleur combo : {self.meilleur_combo}", (120, 200, 255)),
             (f"Pieces gagnees : +{self.pieces_gagnees} $", (255, 215, 70)),
         ]
-        y = cadre.top + 18
+        y = cadre.top + 14
         for txt, coul in lignes:
             surf = self.police_petite.render(txt, True, coul)
             surface.blit(surf, surf.get_rect(centerx=cadre.centerx, top=y))
-            y += 33
+            y += 31
 
         # Indications en bas
         msg1 = self.police.render("R : Rejouer", True, (130, 255, 160))
         msg2 = self.police_petite.render("Echap : Menu", True, COULEUR_TEXTE)
-        surface.blit(msg1, msg1.get_rect(centerx=LARGEUR // 2, top=cadre.bottom + 24))
-        surface.blit(msg2, msg2.get_rect(centerx=LARGEUR // 2, top=cadre.bottom + 56))
+        surface.blit(msg1, msg1.get_rect(centerx=LARGEUR // 2, top=cadre.bottom + 20))
+        surface.blit(msg2, msg2.get_rect(centerx=LARGEUR // 2, top=cadre.bottom + 52))
 
     def dessiner(self, surface):
+        # Fond pecheur 3.png pendant le combat contre le boss
+        if self.boss is not None:
+            self.fond_boss.dessiner(surface)
+
         self.piece.dessiner(surface)
         for p in self.pieces_lachees:
             p.dessiner(surface)
@@ -777,6 +828,8 @@ class Jeu:
             hamecon.dessiner(surface)
         if self.filet is not None:
             self.filet.dessiner(surface)
+        if self.boss is not None:
+            self.boss.dessiner(surface)
         for explosion in self.explosions:
             explosion.dessiner(surface)
         self.particules.dessiner(surface)
@@ -789,9 +842,10 @@ class Jeu:
         # Interface : ne tremble pas
         for t in self.textes:
             t.dessiner(surface)
-        texte = f"Score:{self.score} (Max {self.etat.score}) | {self.etat.money}$"
-        surface.blit(self.police.render(texte, True, COULEUR_TEXTE), (16, 18))
-        self.combo.dessiner(surface)
+        texte = f"G{self.etat.nb_games} | Score:{self.score} (Max {self.etat.score}) | {self.etat.money}$"
+        surface.blit(self.police.render(texte, True, COULEUR_TEXTE), (14, 18))
+        if self.boss is None:
+            self.combo.dessiner(surface)
 
         if self.en_pause:
             self._dessiner_pause(surface)

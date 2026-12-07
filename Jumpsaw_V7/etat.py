@@ -6,7 +6,7 @@ FICHIER_SAUVEGARDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "s
 
 
 class Etat:
-    """Données partagées par tous les écrans (argent, meilleur score, quota, stats).
+    """Données partagées par tous les écrans (argent, meilleur score, quota, stats, nb_games).
     Sauvegardées automatiquement dans sauvegarde.json."""
 
     def __init__(self, money=0, score=0, quota=0, fichier=FICHIER_SAUVEGARDE):
@@ -14,6 +14,7 @@ class Etat:
         self.money = money
         self.score = score
         self.quota = quota
+        self.nb_games = 0
         self.stats = Stats()
         self.charger()
 
@@ -22,6 +23,7 @@ class Etat:
         self.money = 0
         self.score = 0
         self.quota = 0
+        self.nb_games = 0
         self.stats = Stats()
         self.sauvegarder()
 
@@ -35,6 +37,7 @@ class Etat:
             self.money = int(donnees.get("money", self.money))
             self.score = int(donnees.get("score", self.score))
             self.quota = int(donnees.get("quota", self.quota))
+            self.nb_games = int(donnees.get("nb_games", self.nb_games))
             self.stats.depuis_dict(donnees.get("stats", {}))
         except (OSError, ValueError, TypeError) as e:
             print(f"[SAUVEGARDE] Impossible de lire {self.fichier} : {e}")
@@ -45,6 +48,7 @@ class Etat:
             "money": self.money,
             "score": self.score,
             "quota": self.quota,
+            "nb_games": self.nb_games,
             "stats": self.stats.vers_dict(),
         }
         try:
