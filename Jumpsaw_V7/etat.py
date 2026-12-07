@@ -19,9 +19,8 @@ class Etat:
         self.charger()
 
     def reinitialiser(self):
-        """Efface toute la progression (argent, meilleur score, stats, pouvoirs) et sauvegarde."""
+        """Remet la sauvegarde à zéro tout en conservant le meilleur score."""
         self.money = 0
-        self.score = 0
         self.quota = 0
         self.nb_games = 0
         self.stats = Stats()

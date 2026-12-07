@@ -8,7 +8,10 @@ from effets import Particules, TexteFlottant, Tremblement
 from combo import Combo, SEUIL_ROUGE
 from sons import Sons
 from stats import GRAVITE
+<<<<<<< HEAD
 from police import police_pixel
+=======
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
 from boss_pecheur import Pecheur
 
 # ---------------------------- réglages ----------------------------
@@ -18,18 +21,17 @@ DYNAMISME_SAUT = 1.15  # plus bas = saut plus doux et plus long
 GRAVITE_JOUEUR = GRAVITE * DYNAMISME_SAUT ** 2
 GRAVITE_PIECE = 0.6
 MAX_PIECES = 40        # pièces lâchées présentes en même temps
-JUMP_BUFFER = 8        # images de mémoire de saut avant de toucher le sol (~130 ms)
-COYOTE_TIME = 7        # images après avoir quitté le sol où le 1er saut reste autorisé
+JUMP_BUFFER = 7        # images de mémoire de saut avant de toucher le sol (~115 ms)
 
 # difficulté progressive (évolue avec le temps et le score)
 INTERVALLE_DEPART = 90   # 1,5 s entre deux hameçons au début
-INTERVALLE_MIN = 30      # 0,5 s au rythme maximum
+INTERVALLE_MIN = 36      # 0,6 s au rythme maximum
 VITESSE_DEPART = 3.0     # vitesse initiale des hameçons
-VITESSE_MAX = 6.2        # vitesse maximale des hameçons
+VITESSE_MAX = 5.8        # vitesse maximale des hameçons
 
 # filet qui balaye le sol
-FILET_DELAI_MIN = 480    # 8 s minimum au début
-FILET_DELAI_MAX = 840    # 14 s maximum au début
+FILET_DELAI_MIN = 480    # 8 s minimum entre deux filets
+FILET_DELAI_MAX = 840    # 14 s maximum entre deux filets
 
 # couleurs des particules (R, G, B)
 POUSSIERE = [(205, 195, 175), (170, 160, 145)]
@@ -37,8 +39,8 @@ FEU = [(255, 80, 50), (255, 160, 40), (255, 230, 120)]
 OR = [(255, 215, 60), (255, 245, 170), (255, 255, 255)]
 BLEUS = [(80, 160, 255), (160, 210, 255), (255, 255, 255)]
 ROUGES = [(255, 70, 60), (255, 140, 80), (255, 230, 200)]
-HAUT = (1.05 * math.pi, 1.95 * math.pi)
-BAS = (0.1 * math.pi, 0.9 * math.pi)
+HAUT = (1.05 * math.pi, 1.95 * math.pi)  # éventail vers le haut
+BAS = (0.1 * math.pi, 0.9 * math.pi)     # éventail vers le bas
 
 
 class Joueur:
@@ -74,17 +76,12 @@ class Joueur:
         self.mask = pygame.mask.from_surface(self.image)
         self.vx = 0.0
         self.vy = 0.0
-        self.impact = 0.0
+        self.impact = 0.0       # vitesse d'arrivée au sol : sert aux effets d'atterrissage
         self.au_sol = False
         self.sauts_restants = self.NB_SAUTS
         self.buffer_saut = 0    # compte à rebours du jump buffer
-        self.coyote_timer = 0   # compte à rebours du coyote time
         self.direction = 0      # -1 gauche, 0 immobile, 1 droite
         self.mort = False
-
-        # Squash & stretch (étirement au saut, écrasement à l'atterrissage)
-        self.scale_x = 1.0
-        self.scale_y = 1.0
 
     @property
     def hitbox(self):
@@ -92,26 +89,14 @@ class Joueur:
         return self.rect.inflate(-round(8 * ECHELLE) + bonus, -round(4 * ECHELLE) + bonus)
 
     def sauter(self):
-        """Renvoie (reussi, depuis_le_sol)."""
-        if self.mort:
-            return False, False
-        depuis_le_sol = self.au_sol or self.coyote_timer > 0
-        if depuis_le_sol:
-            self.vy = -self.FORCE_SAUT
-            self.sauts_restants = self.NB_SAUTS - 1
-            self.au_sol = False
-            self.coyote_timer = 0
-            self.buffer_saut = 0
-            self.scale_x, self.scale_y = 0.78, 1.26  # étirement vertical
-            return True, True
-        if self.sauts_restants > 0:
+        """Renvoie True si le saut a bien eu lieu."""
+        if self.sauts_restants > 0 and not self.mort:
             self.vy = -self.FORCE_SAUT
             self.sauts_restants -= 1
             self.au_sol = False
             self.buffer_saut = 0
-            self.scale_x, self.scale_y = 0.80, 1.22
-            return True, False
-        return False, False
+            return True
+        return False
 
     def choisir_image(self):
         if self.mort:
@@ -143,16 +128,8 @@ class Joueur:
         self.mask = pygame.mask.from_surface(self.image)
 
     def deplacer(self, touches, plateformes):
-        etait_au_sol = self.au_sol
-
         if self.buffer_saut > 0:
             self.buffer_saut -= 1
-        if self.coyote_timer > 0:
-            self.coyote_timer -= 1
-
-        # Retour progressif du squash & stretch vers (1.0, 1.0)
-        self.scale_x += (1.0 - self.scale_x) * 0.22
-        self.scale_y += (1.0 - self.scale_y) * 0.22
 
         self.direction = 0
         vitesse_cible = self.VITESSE if self.au_sol else self.VITESSE_AIR
@@ -186,6 +163,7 @@ class Joueur:
             self.vy = 0.0
             self.au_sol = True
             self.sauts_restants = self.NB_SAUTS
+<<<<<<< HEAD
             self.coyote_timer = COYOTE_TIME
             if not etait_au_sol and self.impact > 3.5:
                 force = min(0.32, self.impact * 0.025)
@@ -193,22 +171,17 @@ class Joueur:
                 self.scale_y = 1.0 - force * 0.85
         elif etait_au_sol and self.vy >= 0:
             self.coyote_timer = COYOTE_TIME
+=======
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
 
         self.choisir_image()
 
     def dessiner(self, surface):
-        if abs(self.scale_x - 1.0) > 0.01 or abs(self.scale_y - 1.0) > 0.01:
-            w = max(1, round(self.image.get_width() * self.scale_x))
-            h = max(1, round(self.image.get_height() * self.scale_y))
-            img = pygame.transform.scale(self.image, (w, h))
-            rect = img.get_rect(midbottom=self.rect.midbottom)
-            surface.blit(img, rect)
-        else:
-            surface.blit(self.image, self.rect)
+        surface.blit(self.image, self.rect)
 
 
 class Hamecon:
-    VITESSE_ROTATION = 8
+    VITESSE_ROTATION = 8  # degrés par image
 
     def __init__(self, vitesse, echelle=1.0, est_bombe=False):
         self.est_bombe = est_bombe
@@ -346,6 +319,7 @@ class Filet:
 
 
 class Explosion:
+    """Onde de choc (les éclats sont gérés par les particules)."""
     DUREE = 20
 
     def __init__(self, x, y):
@@ -380,6 +354,7 @@ class Piece:
 
 
 class PieceLachee:
+    """Pièce lâchée par un hameçon qui explose."""
     DUREE_VIE = 600
     CLIGNOTE = 120
 
@@ -430,6 +405,7 @@ class PieceLachee:
 class Jeu:
     def __init__(self, etat):
         self.etat = etat
+<<<<<<< HEAD
         self.police = police_pixel(22)
         self.police_petite = police_pixel(20)
         self.police_grande = police_pixel(34)
@@ -450,6 +426,15 @@ class Jeu:
         self.voile.fill((0, 0, 0, 175))
 
         self.reinitialiser(compter_game=False)
+=======
+        self.police = pygame.font.Font(None, 28)
+        self.police_petite = pygame.font.Font(None, 24)
+        self.police_grande = pygame.font.Font(None, 40)
+        self.plateformes = []
+        self.combo = Combo()
+        self.sons = Sons()
+        self.reinitialiser()
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
 
     def reinitialiser(self, compter_game=True):
         self.joueur = Joueur(LARGEUR // 2, HAUTEUR, self.etat.stats)
@@ -470,11 +455,16 @@ class Jeu:
         self.record_initial = self.etat.score
         self.record_annonce = False
         self.temps = 0
+<<<<<<< HEAD
+=======
+        self.tour = 0
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
         self.boss = None
         self.multiplicateur_vitesse_ennemis = 1.0
         self.bonus_apparitions = 0
         self.prochain_hamecon = INTERVALLE_DEPART
         self.perdu = False
+<<<<<<< HEAD
         self.en_pause = False
 
         # Statistiques de la partie (écran de fin)
@@ -487,27 +477,27 @@ class Jeu:
             self.etat.nb_games += 1
             self.etat.sauvegarder()
             self.verifier_apparition_boss()
+=======
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
 
     # ------------------------- événements -------------------------
     def gerer_evenement(self, event):
         if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_p and not self.perdu:
-                self.en_pause = not self.en_pause
-                return None
-
-            if self.en_pause:
-                return None
-
             if event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_z):
-                reussi, depuis_le_sol = self.joueur.sauter()
-                if reussi:
+                depuis_le_sol = self.joueur.au_sol
+                if self.joueur.sauter():
                     self.effet_saut(depuis_le_sol)
                     self.sons.jouer("saut" if depuis_le_sol else "double_saut")
                 elif not self.perdu:
                     self.joueur.buffer_saut = JUMP_BUFFER
             if event.key == pygame.K_r and self.perdu:
+<<<<<<< HEAD
                 self.reinitialiser(compter_game=True)
         elif event.type == pygame.KEYUP and not self.en_pause:
+=======
+                self.reinitialiser()
+        elif event.type == pygame.KEYUP:
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
             if event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_z):
                 if self.joueur.vy < 0:
                     self.joueur.vy *= 0.55
@@ -553,7 +543,6 @@ class Jeu:
     def gagner_argent(self, position):
         valeur = self.etat.stats.valeur_piece
         self.etat.money += valeur
-        self.pieces_gagnees += valeur
         self.particules.emettre(position[0], position[1], 8, OR, vitesse=(1, 4),
                                 taille=(3, 5), vie=(10, 20), gravite=0.0)
         self.texte(position[0], position[1] - 18, f"+{valeur} $", (255, 225, 90))
@@ -561,7 +550,6 @@ class Jeu:
 
     def mourir(self):
         self.perdu = True
-        self.en_pause = False
         self.joueur.mort = True
         self.joueur.choisir_image()
         x, y = self.joueur.rect.center
@@ -570,8 +558,8 @@ class Jeu:
         self.combo.perdre()
         self.sons.jouer("mort")
         self.etat.maj_meilleur_score(self.score)
-        self.etat.stats.renouveler_shop()
-        self.etat.sauvegarder()
+        # Sauvegarde vierge à l'exception du meilleur score
+        self.etat.reinitialiser()
 
     def maj_effets(self):
         self.particules.mettre_a_jour()
@@ -588,7 +576,11 @@ class Jeu:
     # ------------------------ difficulté & boss ------------------------
     def parametres_difficulte(self):
         secondes = self.temps / 60.0
+<<<<<<< HEAD
         progression = min(1.0, secondes / 110.0 + self.score / 220.0)
+=======
+        progression = min(1.0, secondes / 120.0 + self.score / 250.0)
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
         facteur_app = 1.0 + self.bonus_apparitions * 0.2
         intervalle = max(
             18,
@@ -604,7 +596,11 @@ class Jeu:
         )
 
     def verifier_apparition_boss(self):
+<<<<<<< HEAD
         if self.boss is None and self.etat.nb_games > 0 and self.etat.nb_games % 5 == 0:
+=======
+        if self.boss is None and self.tour > 0 and self.tour % 5 == 0:
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
             self.boss = Pecheur(multiplicateur_vitesse=self.multiplicateur_vitesse_ennemis)
             self.texte(LARGEUR // 2, HAUTEUR // 3, "LE PÊCHEUR APPROCHE !", (255, 95, 95), grand=True)
             self.tremblement.secouer(8)
@@ -612,13 +608,20 @@ class Jeu:
     def gerer_victoire_boss(self):
         if self.boss is not None and self.boss.est_vaincu:
             self.boss = None
+<<<<<<< HEAD
             self.boss_battus += 1
+=======
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
             self.multiplicateur_vitesse_ennemis *= 1.18
             self.bonus_apparitions += 1
             self.score += 50
             self.etat.maj_meilleur_score(self.score)
             self.tremblement.secouer(10)
+<<<<<<< HEAD
             self.texte(LARGEUR // 2, HAUTEUR // 3, "BOSS BATTU ! +50 PTS", (120, 255, 160), grand=True)
+=======
+            self.texte(LARGEUR // 2, HAUTEUR // 3, "BOSS BATTU ! +VITESSE & +SPAWN", (120, 255, 160), grand=True)
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
 
     # ------------------------ règles du jeu ------------------------
     def detecter_passages(self):
@@ -640,7 +643,6 @@ class Jeu:
                 continue
             a_explose = True
             self.hamecons.remove(h)
-            self.hamecons_detruits += 1
             cx, cy = h.rect.center
 
             if h.est_bombe and self.boss is not None:
@@ -648,7 +650,6 @@ class Jeu:
                 self.texte(cx, cy - 28, "-1 PV BOSS !", (255, 80, 80), grand=True)
 
             ancien, nouveau = self.combo.ajouter()
-            self.meilleur_combo = max(self.meilleur_combo, self.combo.compteur)
             mult = self.combo.multiplicateur
             points = mult * mult_shop
             self.score += points
@@ -691,8 +692,6 @@ class Jeu:
                 self.pieces_lachees.remove(p)
 
     def mettre_a_jour(self):
-        if self.en_pause:
-            return
         self.maj_effets()
         if self.perdu:
             return
@@ -716,7 +715,11 @@ class Jeu:
                 self.spawn_hamecon(vitesse, autoriser_bombe=(self.boss is not None))
             self.prochain_hamecon = intervalle
 
+<<<<<<< HEAD
         # Gestion du filet
+=======
+        # Gestion du filet et avancement des tours
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
         if self.filet is None:
             self.prochain_filet -= 1
             if self.prochain_filet <= 0:
@@ -733,6 +736,12 @@ class Jeu:
             elif self.filet.est_fini():
                 self.filet = None
                 self.prochain_filet = random.randint(FILET_DELAI_MIN, FILET_DELAI_MAX)
+<<<<<<< HEAD
+=======
+                if self.boss is None:
+                    self.tour += 1
+                    self.verifier_apparition_boss()
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
 
         if self.boss is not None and not self.perdu:
             self.boss.mettre_a_jour(self)
@@ -756,8 +765,7 @@ class Jeu:
                 self.exploser_franchis()
 
             if self.joueur.au_sol and self.joueur.buffer_saut > 0:
-                reussi, _ = self.joueur.sauter()
-                if reussi:
+                if self.joueur.sauter():
                     self.effet_saut(True)
                     self.sons.jouer("saut")
 
@@ -766,6 +774,7 @@ class Jeu:
                 self.texte(LARGEUR // 2, 110, "Combo perdu", (170, 170, 190))
 
     # ------------------------- affichage -------------------------
+<<<<<<< HEAD
     def _dessiner_pause(self, surface):
         surface.blit(self.voile, (0, 0))
         cadre = pygame.Rect(LARGEUR // 2 - 140, HAUTEUR // 2 - 75, 280, 150)
@@ -815,6 +824,8 @@ class Jeu:
         surface.blit(msg1, msg1.get_rect(centerx=LARGEUR // 2, top=cadre.bottom + 20))
         surface.blit(msg2, msg2.get_rect(centerx=LARGEUR // 2, top=cadre.bottom + 52))
 
+=======
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
     def dessiner(self, surface):
         # Fond pecheur 3.png pendant le combat contre le boss
         if self.boss is not None:
@@ -842,12 +853,17 @@ class Jeu:
         # Interface : ne tremble pas
         for t in self.textes:
             t.dessiner(surface)
+<<<<<<< HEAD
         texte = f"G{self.etat.nb_games} | Score:{self.score} (Max {self.etat.score}) | {self.etat.money}$"
         surface.blit(self.police.render(texte, True, COULEUR_TEXTE), (14, 18))
         if self.boss is None:
             self.combo.dessiner(surface)
+=======
+        texte = f"Tour {self.tour}  |  Score : {self.score} (Max {self.etat.score})  |  {self.etat.money} $"
+        surface.blit(self.police.render(texte, True, COULEUR_TEXTE), (20, 20))
+        self.combo.dessiner(surface)
+>>>>>>> 381e6f2755803cbe14c28d3ad59bc6c1df558a52
 
-        if self.en_pause:
-            self._dessiner_pause(surface)
-        elif self.perdu:
-            self._dessiner_game_over(surface)
+        if self.perdu:
+            msg = self.police.render("Perdu ! R pour rejouer, Echap pour le menu", True, COULEUR_TEXTE)
+            surface.blit(msg, msg.get_rect(center=(LARGEUR // 2, HAUTEUR // 2)))
