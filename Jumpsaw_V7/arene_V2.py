@@ -1,6 +1,7 @@
 import random
 import pygame
 from constantes import LARGEUR, HAUTEUR, COULEUR_TEXTE
+from police import police_pixel
 
 LIMITE_DEATH_ZONE = 60  # juste sous le bandeau de texte
 
@@ -26,7 +27,7 @@ class Arene:
 
     def __init__(self, etat):
         self.etat = etat
-        self.police = pygame.font.Font(None, 36)
+        self.police = police_pixel(28)
         self.objets = [Objet(400, 300), Objet(200, 400)]
 
     def gerer_evenement(self, event):

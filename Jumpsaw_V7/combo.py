@@ -2,6 +2,7 @@ import random
 import pygame
 from constantes import LARGEUR
 from sprites import charger
+from police import police_pixel
 
 DUREE_COMBO = 4 * 60   # images pour enchaîner le hameçon suivant (4 secondes)
 PALIER = 3             # +1 de multiplicateur tous les 3 hameçons détruits
@@ -21,7 +22,7 @@ class Combo:
         self.compteur = 0
         self.barre = 0.0        # 1.0 = pleine, 0 = le combo est perdu
         self.secousse = 0.0     # petit tremblement de l'affichage quand le combo monte
-        self.police = pygame.font.Font(None, 34)
+        self.police = police_pixel(30)
         self.label_bleu = self.preparer("combo_b.png")
         self.label_rouge = self.preparer("combo_r.png")
 

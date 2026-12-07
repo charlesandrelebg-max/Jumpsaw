@@ -27,6 +27,72 @@ ecrans = {
 actuel = "menu"
 
 
+class Transition:
+    """Fondu pixelisé vers le noir puis réapparition sur le nouvel écran."""
+    DUREE_PHASE = 14  # images pour fermer, puis 14 pour ouvrir (~0.45 s total)
+
+    def __init__(self):
+        self.phase = 0      # 0 = inactive, 1 = fermeture, 2 = ouverture
+        self.timer = 0
+        self.callback = None
+        self.voile = pygame.Surface((LARGEUR, HAUTEUR))
+        self.voile.fill((8, 8, 18))
+
+    @property
+    def active(self):
+        return self.phase != 0
+
+    def lancer(self, callback):
+        if self.active:
+            return
+        self.phase = 1
+        self.timer = 0
+        self.callback = callback
+
+    def mettre_a_jour(self):
+        if not self.active:
+            return
+        self.timer += 1
+        if self.phase == 1 and self.timer >= self.DUREE_PHASE:
+            if self.callback is not None:
+                self.callback()
+                self.callback = None
+            self.phase = 2
+            self.timer = 0
+        elif self.phase == 2 and self.timer >= self.DUREE_PHASE:
+            self.phase = 0
+            self.timer = 0
+
+    def dessiner(self, surface):
+        if not self.active:
+            return
+        t = self.timer / self.DUREE_PHASE
+        intensite = t if self.phase == 1 else (1.0 - t)
+
+        # Effet de pixellisation progressive
+        facteur = max(1, int(1 + intensite * 18))
+        if facteur > 1:
+            petit = pygame.transform.scale(surface, (max(1, LARGEUR // facteur),
+                                                     max(1, HAUTEUR // facteur)))
+            surface.blit(pygame.transform.scale(petit, (LARGEUR, HAUTEUR)), (0, 0))
+
+        # Fondu au noir par-dessus
+        self.voile.set_alpha(int(255 * intensite))
+        surface.blit(self.voile, (0, 0))
+
+
+transition = Transition()
+
+
+def aller_vers(cible, avant=None):
+    def _exec():
+        global actuel
+        if avant is not None:
+            avant()
+        actuel = cible
+    transition.lancer(_exec)
+
+
 def quitter():
     etat.sauvegarder()
     pygame.quit()
@@ -38,6 +104,9 @@ while True:
         if event.type == pygame.QUIT:
             quitter()
 
+        if transition.active:
+            continue
+
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             if actuel == "menu":
                 if ecrans["menu"].confirmation_ng:
@@ -45,27 +114,32 @@ while True:
                     continue
                 quitter()
             etat.sauvegarder()
-            actuel = "menu"
+            aller_vers("menu")
             continue
 
         action = ecrans[actuel].gerer_evenement(event)
         if action == "quitter":
             quitter()
         elif action == "nouvelle_partie":
-            # New Game confirmé : efface la sauvegarde et repart à zéro
-            etat.reinitialiser()
-            ecrans["jeu"].reinitialiser()
-            actuel = "jeu"
-        elif action == "continuer":
-            # Continue = reprend la partie en cours, ou relance une partie avec le progrès actuel
-            if ecrans["jeu"].perdu:
+            def _reset():
+                etat.reinitialiser()
                 ecrans["jeu"].reinitialiser()
-            actuel = "jeu"
+            aller_vers("jeu", avant=_reset)
+        elif action == "continuer":
+            def _cont():
+                if ecrans["jeu"].perdu:
+                    ecrans["jeu"].reinitialiser()
+                ecrans["jeu"].en_pause = False
+            aller_vers("jeu", avant=_cont)
         elif action in ecrans:
-            actuel = action
+            aller_vers(action)
 
-    ecrans[actuel].mettre_a_jour()
+    if not transition.active:
+        ecrans[actuel].mettre_a_jour()
+    transition.mettre_a_jour()
+
     fond.dessiner(ecran)
     ecrans[actuel].dessiner(ecran)
+    transition.dessiner(ecran)
     pygame.display.flip()
     horloge.tick(FPS)

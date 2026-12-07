@@ -2,6 +2,7 @@ import math
 import pygame
 from constantes import COULEUR_TEXTE, LARGEUR, HAUTEUR, COULEUR_BOUTON, COULEUR_BOUTON_SURVOL
 from sprites import charger
+from police import police_pixel
 
 TITRE_IMAGE = "titre.png"   # image du titre (128x64) dans assets
 BOB_AMPLITUDE = 6           # le titre monte et descend de +/- 6 pixels
@@ -14,9 +15,9 @@ class Menu:
 
     def __init__(self, etat):
         self.etat = etat
-        self.police = pygame.font.Font(None, 36)
-        self.police_popup = pygame.font.Font(None, 28)
-        self.police_petite = pygame.font.Font(None, 22)
+        self.police = police_pixel(28)
+        self.police_popup = police_pixel(24)
+        self.police_petite = police_pixel(19)
 
         # Titre : juste sous le bandeau du haut, les boutons viennent sous lui.
         self.titre = self.charger_titre()

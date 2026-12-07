@@ -4,6 +4,7 @@ from constantes import LARGEUR, HAUTEUR, COULEUR_TEXTE
 from fond import Fond
 from sprites import charger
 from stats import CATALOGUE_STATS, CATALOGUE_OBJETS
+from police import police_pixel
 
 
 def _icone_redim(nom, taille_max):
@@ -27,9 +28,9 @@ class Shop:
 
     def __init__(self, etat):
         self.etat = etat
-        self.police_titre = pygame.font.Font(None, 28)
-        self.police = pygame.font.Font(None, 22)
-        self.police_petite = pygame.font.Font(None, 19)
+        self.police_titre = police_pixel(24)
+        self.police = police_pixel(20)
+        self.police_petite = police_pixel(17)
 
         self.fond = Fond("shop1.png", LARGEUR, HAUTEUR)
 
@@ -45,7 +46,6 @@ class Shop:
         self.selecteur = pygame.transform.scale(charger("selecteur.png"), (82, 82))
 
         # Positions alignées sur shop1.png (414 x 736)
-        # 3 cadres en haut (centres à 16%, 50%, 84% en X et 9.2% en Y)
         self.centres_stats = [
             (round(LARGEUR * 0.16), round(HAUTEUR * 0.092)),
             (round(LARGEUR * 0.50), round(HAUTEUR * 0.092)),
@@ -152,7 +152,6 @@ class Shop:
             survol = rect.collidepoint(souris)
             achetee = cle in stats.shop_stats_achetees
 
-            # Flottement léger au repos, sautillement vif au survol
             if survol:
                 dy = -abs(math.sin(t * 9.5)) * 11
             else:
