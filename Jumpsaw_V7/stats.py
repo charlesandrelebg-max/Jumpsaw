@@ -84,8 +84,6 @@ CATALOGUE_OBJETS = {
 
 
 class Stats:
-    """Gère les stats permanentes, les pouvoirs empilables et la rotation du shop."""
-
     def __init__(self):
         self.niveaux = {cle: 0 for cle in CATALOGUE_STATS}
         self.pouvoirs = {cle: 0 for cle in CATALOGUE_OBJETS}

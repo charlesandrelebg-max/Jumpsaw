@@ -15,10 +15,6 @@ def _trouver(nom):
 
 
 class Fond:
-    """Image d'arrière-plan. Elle est agrandie pour couvrir toute la fenêtre puis
-    recadrée au centre (donc jamais déformée), UNE SEULE FOIS au démarrage :
-    ensuite on ne fait que la copier à l'écran à chaque image."""
-
     def __init__(self, nom, largeur, hauteur):
         self.image = None
         self.erreur = ""

@@ -1,6 +1,4 @@
-"""Gestion des effets sonores.
-Charge automatiquement les fichiers .wav / .ogg présents dans assets/ (ex: saut.wav),
-et génère des sons rétro synthétiques en secours s'ils n'existent pas encore."""
+"""Gestion des effets sonores."""
 import array
 import math
 import os
@@ -50,7 +48,6 @@ class Sons:
             return None
 
     def _construire(self, echantillons):
-        """Convertit une liste de flottants [-1.0, 1.0] en pygame.mixer.Sound."""
         freq, fmt, canaux = pygame.mixer.get_init()
         buf = array.array("h")
         for s in echantillons:
@@ -113,7 +110,7 @@ class Sons:
         out = []
         for i in range(n):
             t = i / n
-            f = 987.77 if t < 0.42 else 1318.51  # Si5 -> Mi6
+            f = 987.77 if t < 0.42 else 1318.51
             phase += 2 * math.pi * f / freq
             env = (1.0 - t) ** 0.9
             out.append(0.45 * env * math.sin(phase))
@@ -123,7 +120,7 @@ class Sons:
         freq = self._freq()
         duree = 0.24
         n = int(freq * duree)
-        notes = (523.25, 659.25, 783.99, 1046.50)  # Do-Mi-Sol-Do
+        notes = (523.25, 659.25, 783.99, 1046.50)
         phase = 0.0
         out = []
         for i in range(n):

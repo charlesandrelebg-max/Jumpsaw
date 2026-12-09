@@ -6,8 +6,7 @@ FICHIER_SAUVEGARDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "s
 
 
 class Etat:
-    """Données partagées par tous les écrans (argent, meilleur score, quota, stats, nb_games).
-    Sauvegardées automatiquement dans sauvegarde.json."""
+    """Données partagées par tous les écrans (argent, meilleur score, quota, stats, nb_games)."""
 
     def __init__(self, money=0, score=0, quota=0, fichier=FICHIER_SAUVEGARDE):
         self.fichier = fichier
@@ -19,15 +18,14 @@ class Etat:
         self.charger()
 
     def reinitialiser(self):
-        """Remet la sauvegarde à zéro tout en conservant le meilleur score."""
         self.money = 0
+        self.score = 0
         self.quota = 0
         self.nb_games = 0
         self.stats = Stats()
         self.sauvegarder()
 
     def charger(self):
-        """Charge la sauvegarde si elle existe."""
         if not os.path.isfile(self.fichier):
             return
         try:
@@ -42,7 +40,6 @@ class Etat:
             print(f"[SAUVEGARDE] Impossible de lire {self.fichier} : {e}")
 
     def sauvegarder(self):
-        """Enregistre l'état actuel dans le fichier JSON."""
         donnees = {
             "money": self.money,
             "score": self.score,
@@ -57,7 +54,6 @@ class Etat:
             print(f"[SAUVEGARDE] Impossible d'écrire {self.fichier} : {e}")
 
     def maj_meilleur_score(self, score):
-        """Met à jour le meilleur score si battu. Renvoie True si c'est un nouveau record."""
         if score > self.score:
             self.score = score
             self.sauvegarder()

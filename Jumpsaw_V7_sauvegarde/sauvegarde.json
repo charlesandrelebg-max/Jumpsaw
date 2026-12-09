@@ -1,0 +1,21 @@
+{
+  "money": 70,
+  "score": 29,
+  "quota": 0,
+  "nb_games": 16,
+  "stats": {
+    "niveaux": {
+      "saut": 0,
+      "vitesse": 0,
+      "taille": 0,
+      "aimant": 0
+    },
+    "pouvoirs": {
+      "triple_saut": 0,
+      "double_score": 0,
+      "double_pieces": 0,
+      "petite_scie": 0,
+      "glissade": 0
+    }
+  }
+}

@@ -23,22 +23,19 @@ class Particule:
         self.vie -= 1
 
     def dessiner(self, surface):
-        # le petit carré rétrécit en fin de vie, puis disparaît
         taille = max(1, round(self.taille * self.vie / self.vie_max))
         pygame.draw.rect(surface, self.couleur,
                          (round(self.x - taille / 2), round(self.y - taille / 2), taille, taille))
 
 
 class Particules:
-    MAX = 400  # sécurité : jamais plus de 400 particules en même temps
+    MAX = 400
 
     def __init__(self):
         self.liste = []
 
     def emettre(self, x, y, n, couleurs, vitesse=(1, 4), angle=(0, 2 * math.pi),
                 taille=(3, 6), vie=(15, 30), gravite=0.15, frottement=0.96):
-        """Lance n particules depuis (x, y).
-        angle : en radians (écran : 0 = droite, pi/2 = bas, 3pi/2 = haut)."""
         for _ in range(n):
             if len(self.liste) >= self.MAX:
                 return
@@ -59,8 +56,6 @@ class Particules:
 
 
 class TexteFlottant:
-    """Texte qui monte doucement en s'effaçant (+1, COMBO x2 !...)."""
-
     def __init__(self, x, y, texte, couleur, police, vie=45):
         clair = police.render(texte, True, couleur)
         ombre = police.render(texte, True, (0, 0, 0))
@@ -79,18 +74,16 @@ class TexteFlottant:
         return self.vie <= 0
 
     def dessiner(self, surface):
-        self.image.set_alpha(min(255, self.vie * 12))  # s'efface sur les 20 dernières images
+        self.image.set_alpha(min(255, self.vie * 12))
         surface.blit(self.image, self.image.get_rect(center=(round(self.x), round(self.y))))
 
 
 class Tremblement:
-    """Tremblement d'écran : secouer(force) puis il s'atténue tout seul."""
-
     def __init__(self):
         self.force = 0.0
 
     def secouer(self, force):
-        self.force = max(self.force, force)  # on garde la plus forte secousse en cours
+        self.force = max(self.force, force)
 
     def mettre_a_jour(self):
         self.force *= 0.85

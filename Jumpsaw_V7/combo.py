@@ -4,24 +4,20 @@ from constantes import LARGEUR
 from sprites import charger
 from police import police_pixel
 
-DUREE_COMBO = 4 * 60   # images pour enchaîner le hameçon suivant (4 secondes)
-PALIER = 3             # +1 de multiplicateur tous les 3 hameçons détruits
+DUREE_COMBO = 4 * 60
+PALIER = 3
 MULT_MAX = 5
-SEUIL_ROUGE = 3        # à partir de x3 : étiquette et barre rouges (combo_r.png)
+SEUIL_ROUGE = 3
 
 BLEU = (80, 160, 255)
 ROUGE = (255, 80, 70)
 
 
 class Combo:
-    """Chaîne de hameçons détruits. Chaque hameçon détruit remplit la barre ;
-    la barre se vide toute seule, et si elle arrive à zéro le combo est perdu.
-    Le multiplicateur augmente le score ET le nombre de pièces lâchées."""
-
     def __init__(self):
         self.compteur = 0
-        self.barre = 0.0        # 1.0 = pleine, 0 = le combo est perdu
-        self.secousse = 0.0     # petit tremblement de l'affichage quand le combo monte
+        self.barre = 0.0
+        self.secousse = 0.0
         self.police = police_pixel(30)
         self.label_bleu = self.preparer("combo_b.png")
         self.label_rouge = self.preparer("combo_r.png")
@@ -30,7 +26,7 @@ class Combo:
     def preparer(nom):
         image = charger(nom)
         w, h = image.get_size()
-        echelle = max(1, round(LARGEUR * 0.2 / w))  # entier : pixels nets
+        echelle = max(1, round(LARGEUR * 0.2 / w))
         return pygame.transform.scale(image, (w * echelle, h * echelle))
 
     @property
@@ -38,7 +34,6 @@ class Combo:
         return min(MULT_MAX, 1 + self.compteur // PALIER)
 
     def ajouter(self):
-        """Un hameçon de plus. Renvoie (ancien multiplicateur, nouveau)."""
         ancien = self.multiplicateur
         self.compteur += 1
         self.barre = 1.0
@@ -51,7 +46,6 @@ class Combo:
         self.secousse = 0.0
 
     def mettre_a_jour(self):
-        """Renvoie True à l'image où le combo est perdu."""
         if self.compteur == 0:
             return False
         self.secousse *= 0.8
@@ -73,7 +67,6 @@ class Combo:
         cy = y + label.get_height() // 2
         surface.blit(label, (x, y))
 
-        # numéro du combo, barre, multiplicateur : [Combo] 7 [=======   ] x3
         t_mult = self.police.render(f"x{self.multiplicateur}", True, couleur)
         t_compte = self.police.render(str(self.compteur), True, (255, 255, 255))
         fente = self.police.size("000")[0]
@@ -87,7 +80,6 @@ class Combo:
         plein = cadre.copy()
         plein.width = round(cadre.width * max(0.0, self.barre))
         if plein.width > 0:
-            # la barre clignote en blanc quand il reste peu de temps
             alerte = self.barre < 0.25 and (pygame.time.get_ticks() // 120) % 2
             pygame.draw.rect(surface, (255, 255, 255) if alerte else couleur,
                              plein, border_radius=4)

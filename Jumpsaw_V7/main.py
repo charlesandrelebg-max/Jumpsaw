@@ -16,7 +16,7 @@ pygame.display.set_caption("A Slight Chance of Sawblades")
 horloge = pygame.time.Clock()
 fond = Fond("Background.png", LARGEUR, HAUTEUR)
 
-etat = Etat(money=0, score=0, quota=0)  # charge sauvegarde.json s'il existe
+etat = Etat(money=0, score=0, quota=0)
 
 ecrans = {
     "menu": Menu(etat),
@@ -28,11 +28,10 @@ actuel = "menu"
 
 
 class Transition:
-    """Fondu pixelisé vers le noir puis réapparition sur le nouvel écran."""
-    DUREE_PHASE = 14  # images pour fermer, puis 14 pour ouvrir (~0.45 s total)
+    DUREE_PHASE = 14
 
     def __init__(self):
-        self.phase = 0      # 0 = inactive, 1 = fermeture, 2 = ouverture
+        self.phase = 0
         self.timer = 0
         self.callback = None
         self.voile = pygame.Surface((LARGEUR, HAUTEUR))
@@ -69,14 +68,12 @@ class Transition:
         t = self.timer / self.DUREE_PHASE
         intensite = t if self.phase == 1 else (1.0 - t)
 
-        # Effet de pixellisation progressive
         facteur = max(1, int(1 + intensite * 18))
         if facteur > 1:
             petit = pygame.transform.scale(surface, (max(1, LARGEUR // facteur),
                                                      max(1, HAUTEUR // facteur)))
             surface.blit(pygame.transform.scale(petit, (LARGEUR, HAUTEUR)), (0, 0))
 
-        # Fondu au noir par-dessus
         self.voile.set_alpha(int(255 * intensite))
         surface.blit(self.voile, (0, 0))
 

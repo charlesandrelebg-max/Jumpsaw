@@ -3,7 +3,7 @@ import pygame
 from constantes import LARGEUR, HAUTEUR, COULEUR_TEXTE
 from police import police_pixel
 
-LIMITE_DEATH_ZONE = 60  # juste sous le bandeau de texte
+LIMITE_DEATH_ZONE = 60
 
 
 class Objet:
@@ -34,12 +34,10 @@ class Arene:
         return None
 
     def mettre_a_jour(self):
-        # On parcourt une copie de la liste pour pouvoir supprimer en toute sécurité
         for obj in self.objets[:]:
-            obj.vy += 0.3  # gravité
+            obj.vy += 0.3
             obj.deplacer()
 
-            # Murs gauche et droit
             if obj.x - obj.rayon < 0:
                 obj.x = obj.rayon
                 obj.vx = -obj.vx * 0.8
@@ -47,14 +45,12 @@ class Arene:
                 obj.x = LARGEUR - obj.rayon
                 obj.vx = -obj.vx * 0.8
 
-            # Sol
             if obj.y + obj.rayon > HAUTEUR:
                 obj.y = HAUTEUR - obj.rayon
                 obj.vy = -obj.vy * 0.6
-                if abs(obj.vy) < 1:  # évite de trembler sur place
+                if abs(obj.vy) < 1:
                     obj.vy = 0
 
-            # Plafond (death zone)
             if obj.y - obj.rayon < LIMITE_DEATH_ZONE:
                 self.objets.remove(obj)
                 self.etat.score -= 50

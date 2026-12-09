@@ -8,7 +8,6 @@ from police import police_pixel
 
 
 def _icone_redim(nom, taille_max):
-    """Charge un sprite pixel-art et le redimensionne sans déformation."""
     img = charger(nom)
     w, h = img.get_size()
     if w == 0 or h == 0:
@@ -20,12 +19,6 @@ def _icone_redim(nom, taille_max):
 
 
 class Shop:
-    """Boutique visuelle directement posée sur shop1.png :
-    - 3 cadres en haut : 3 stats en rotation (PNG uniquement)
-    - Rond bleu en bas : 1 objet pouvoir en rotation (PNG qui flotte au-dessus)
-    - Panneau bleu central : affiche les infos de l'élément survolé + argent
-    """
-
     def __init__(self, etat):
         self.etat = etat
         self.police_titre = police_pixel(24)
@@ -34,7 +27,6 @@ class Shop:
 
         self.fond = Fond("shop1.png", LARGEUR, HAUTEUR)
 
-        # Préchargement des PNG
         self.icones_stats = {
             cle: _icone_redim(info["image"], 56)
             for cle, info in CATALOGUE_STATS.items()
@@ -45,7 +37,6 @@ class Shop:
         }
         self.selecteur = pygame.transform.scale(charger("selecteur.png"), (82, 82))
 
-        # Positions alignées sur shop1.png (414 x 736)
         self.centres_stats = [
             (round(LARGEUR * 0.16), round(HAUTEUR * 0.092)),
             (round(LARGEUR * 0.50), round(HAUTEUR * 0.092)),
@@ -56,7 +47,6 @@ class Shop:
             for cx, cy in self.centres_stats
         ]
 
-        # Panneau bleu central (entre les lanternes)
         self.rect_panneau = pygame.Rect(
             round(LARGEUR * 0.22),
             round(HAUTEUR * 0.205),
@@ -64,7 +54,6 @@ class Shop:
             round(HAUTEUR * 0.245),
         )
 
-        # Rond bleu en bas : l'objet pouvoir flotte juste au-dessus
         self.centre_objet = (round(LARGEUR * 0.50), round(HAUTEUR * 0.77))
         self.rect_objet = pygame.Rect(
             self.centre_objet[0] - 58,
@@ -73,7 +62,6 @@ class Shop:
             116,
         )
 
-        # Petit bouton Retour discret tout en bas
         self.rect_retour = pygame.Rect(LARGEUR // 2 - 65, HAUTEUR - 42, 130, 30)
 
         self.feedback = ""
@@ -92,7 +80,6 @@ class Shop:
                 self.etat.sauvegarder()
                 return "menu"
 
-            # Clic sur l'une des 3 stats en haut
             for i, rect in enumerate(self.rects_stats):
                 if i < len(stats.shop_stats) and rect.collidepoint(pos):
                     cle = stats.shop_stats[i]
@@ -108,7 +95,6 @@ class Shop:
                         self._set_feedback("Pas assez d'argent !")
                     return None
 
-            # Clic sur l'objet pouvoir sur le rond en bas
             if self.rect_objet.collidepoint(pos) and stats.shop_objet is not None:
                 if stats.shop_objet_achete:
                     self._set_feedback("Reviens après une game !")
@@ -128,7 +114,6 @@ class Shop:
                 self.feedback = ""
 
     def _dessiner_lignes_panneau(self, surface, lignes):
-        """Affiche des lignes centrées dans le panneau bleu central."""
         y = self.rect_panneau.y + 14
         for texte, police, couleur in lignes:
             surf = police.render(texte, True, couleur)
@@ -140,12 +125,10 @@ class Shop:
         stats = self.etat.stats
         t = pygame.time.get_ticks() / 1000.0
 
-        # 1. Fond shop1.png brut (aucun menu par-dessus)
         self.fond.dessiner(surface)
 
         survol_info = None
 
-        # 2. Les 3 stats dans les cadres en haut (PNG uniquement)
         for i, cle in enumerate(stats.shop_stats):
             cx, cy = self.centres_stats[i]
             rect = self.rects_stats[i]
@@ -175,7 +158,6 @@ class Shop:
                     (prix, self.police_titre, (255, 220, 80)),
                 ]
 
-        # 3. L'objet pouvoir qui flotte au-dessus du rond bleu en bas
         cle_obj = stats.shop_objet
         if cle_obj is not None:
             cx, cy = self.centre_objet
@@ -204,7 +186,6 @@ class Shop:
                     (prix, self.police_titre, (255, 220, 80)),
                 ]
 
-        # 4. Contenu du panneau bleu central (infos survol ou état par défaut)
         if survol_info is not None:
             self._dessiner_lignes_panneau(surface, survol_info)
         elif self.feedback:
@@ -221,7 +202,6 @@ class Shop:
                 ("pour voir l'effet", self.police_petite, (190, 205, 230)),
             ])
 
-        # 5. Retour discret en bas (ou Echap)
         coul_ret = (255, 230, 120) if self.rect_retour.collidepoint(souris) else COULEUR_TEXTE
         txt_ret = self.police.render("< Retour (Echap)", True, coul_ret)
         surface.blit(txt_ret, txt_ret.get_rect(center=self.rect_retour.center))
