@@ -428,7 +428,7 @@ class Jeu:
         self.combo = Combo()
         self.sons = Sons()
 
-        self.fond_boss = Fond("pecheur 3.png", LARGEUR, HAUTEUR)
+        self.fond_boss = Fond("pecheur_3.png", LARGEUR, HAUTEUR)
 
         img_go = charger("game_ova.png")
         w, h = img_go.get_size()
