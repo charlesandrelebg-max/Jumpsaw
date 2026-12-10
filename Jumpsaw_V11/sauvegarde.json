@@ -1,0 +1,41 @@
+{
+  "money": 1,
+  "score": 11,
+  "quota": 0,
+  "nb_games": 6,
+  "biome_index": 1,
+  "stats": {
+    "niveaux": {
+      "saut": 0,
+      "vitesse": 0,
+      "taille": 0,
+      "aimant": 0
+    },
+    "pouvoirs": {
+      "double_score": 0,
+      "double_pieces": 0,
+      "bouteille": 0,
+      "capsule": 0,
+      "corail": 0,
+      "dechet": 0,
+      "evil_eye": 0,
+      "jimmy": 0,
+      "peinture": 0,
+      "sac": 0,
+      "lampe": 0,
+      "avocat": 0,
+      "chips": 0,
+      "pain": 0,
+      "serve": 0,
+      "glissade": 0,
+      "cle": 0,
+      "curedent": 0,
+      "megot": 0,
+      "paille": 0,
+      "pile": 0,
+      "triple_saut": 0,
+      "petite_scie": 0,
+      "agrume": 0
+    }
+  }
+}
