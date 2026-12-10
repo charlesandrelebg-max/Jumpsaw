@@ -1,14 +1,16 @@
 import json
 import os
 import sys
-from stats import Stats
 
 if getattr(sys, "frozen", False):
     DOSSIER_BASE = os.path.dirname(sys.executable)
 else:
-    DOSSIER_BASE = os.path.dirname(os.path.abspath(__file__))
+    DOSSIER_BASE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
-FICHIER_SAUVEGARDE = os.path.join(DOSSIER_BASE, "sauvegarde.json")
+DOSSIER_DATA = os.path.join(DOSSIER_BASE, "data")
+os.makedirs(DOSSIER_DATA, exist_ok=True)
+FICHIER_SAUVEGARDE = os.path.join(DOSSIER_DATA, "sauvegarde.json")
+    
 class Etat:
     """Données partagées par tous les écrans (argent, meilleur score, stats, nb_games)."""
 
