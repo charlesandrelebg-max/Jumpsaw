@@ -10,11 +10,13 @@ from menu_V3 import Menu
 from jeu import Jeu
 from arene_V2 import Arene
 from shop import Shop
+from sons import Musique
 
 ecran = pygame.display.set_mode((LARGEUR, HAUTEUR))
 pygame.display.set_caption("A Slight Chance of Sawblades")
 horloge = pygame.time.Clock()
 fond = Fond("Background_clair.png", LARGEUR, HAUTEUR)
+musique = Musique(volume=0.45)
 
 etat = Etat(money=0, score=0, quota=0)
 
@@ -90,7 +92,17 @@ def aller_vers(cible, avant=None):
     transition.lancer(_exec)
 
 
+def piste_musique():
+    """Choisit la piste selon l'écran et la présence d'un boss."""
+    if actuel == "jeu":
+        return "boss" if ecrans["jeu"].boss is not None else "game"
+    if actuel == "arene":
+        return "game"
+    return "lobby"
+
+
 def quitter():
+    musique.arreter(fondu=False)
     etat.sauvegarder()
     pygame.quit()
     sys.exit()
@@ -139,6 +151,9 @@ while True:
     if not transition.active:
         ecrans[actuel].mettre_a_jour()
     transition.mettre_a_jour()
+
+    musique.jouer(piste_musique())
+    musique.mettre_a_jour()
 
     if actuel == "menu" and ecrans["jeu"].fond_courant is not None:
         ecrans["jeu"].fond_courant.dessiner(ecran)

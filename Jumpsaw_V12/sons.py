@@ -152,3 +152,140 @@ class Sons:
         son = self.sons.get(nom)
         if son is not None:
             son.play()
+
+
+class Musique:
+    """Musique de fond en boucle infinie, avec fondus enchaînés.
+
+    Chaque piste occupe un canal réservé. Les changements d'écran et la
+    boucle d'une même piste se font par fondu, sans coupure sonore.
+    """
+
+    PISTES = {
+        "lobby": "lobby.mp3",
+        "game": "game.mp3",
+        "boss": "boss.mp3",
+    }
+    FONDU_MS = 1600
+    VOLUME = 0.45
+
+    def __init__(self, volume=None, fondu_ms=None):
+        self.actif = False
+        self.volume = self.VOLUME if volume is None else volume
+        self.fondu_ms = self.FONDU_MS if fondu_ms is None else fondu_ms
+        self._sons = {}
+        self._canaux = None
+        self._piste = None
+        self._actif = 0
+        self._fondu = None
+        self._debut_lecture = 0
+        self._duree_piste = 0
+        try:
+            if not pygame.mixer.get_init():
+                pygame.mixer.init(frequency=44100, size=-16, channels=2)
+            self.actif = pygame.mixer.get_init() is not None
+        except pygame.error as e:
+            print(f"[MUSIQUE] Audio indisponible : {e}")
+            return
+        if self.actif:
+            pygame.mixer.set_reserved(2)
+            self._canaux = (pygame.mixer.Channel(0), pygame.mixer.Channel(1))
+
+    def _charger(self, piste):
+        if piste not in self._sons:
+            chemin = os.path.join(DOSSIER, self.PISTES[piste])
+            try:
+                self._sons[piste] = pygame.mixer.Sound(chemin)
+            except (pygame.error, FileNotFoundError) as e:
+                print(f"[MUSIQUE] Piste introuvable : {chemin} ({e})")
+                self._sons[piste] = None
+        return self._sons[piste]
+
+    def _demarrer_fondu(self, entrant, sortant, vol_sortant):
+        self._fondu = {
+            "entrant": entrant,
+            "sortant": sortant,
+            "vol_sortant": vol_sortant,
+            "debut": pygame.time.get_ticks(),
+            "duree": max(1, self.fondu_ms),
+        }
+
+    def _terminer_fondu(self):
+        if self._fondu is None:
+            return
+        if self._fondu["sortant"] is not None:
+            self._fondu["sortant"].stop()
+        if self._fondu["entrant"] is not None:
+            self._fondu["entrant"].set_volume(self.volume)
+        self._fondu = None
+
+    def jouer(self, piste):
+        """Lance une piste ; ne fait rien si elle est déjà en cours."""
+        if not self.actif or piste not in self.PISTES or piste == self._piste:
+            return
+        son = self._charger(piste)
+        if son is None:
+            return
+        self._terminer_fondu()
+
+        entrant = self._canaux[1 - self._actif]
+        sortant = self._canaux[self._actif] if self._piste is not None else None
+        vol_sortant = sortant.get_volume() if sortant is not None else 0.0
+
+        entrant.stop()
+        entrant.play(son, loops=-1)
+        entrant.set_volume(0.0)
+
+        self._actif = 1 - self._actif
+        self._piste = piste
+        self._debut_lecture = pygame.time.get_ticks()
+        self._duree_piste = son.get_length() * 1000.0
+        self._demarrer_fondu(entrant, sortant, vol_sortant)
+
+    def _boucler(self):
+        """Recouvre la fin de la piste par son début, en fondu."""
+        son = self._sons.get(self._piste)
+        if son is None:
+            return
+        entrant = self._canaux[1 - self._actif]
+        sortant = self._canaux[self._actif]
+        entrant.stop()
+        entrant.play(son, loops=-1)
+        entrant.set_volume(0.0)
+        self._actif = 1 - self._actif
+        self._debut_lecture = pygame.time.get_ticks()
+        self._demarrer_fondu(entrant, sortant, sortant.get_volume())
+
+    def mettre_a_jour(self):
+        """Fait progresser les fondus ; à appeler une fois par image."""
+        if not self.actif:
+            return
+        if self._fondu is not None:
+            f = self._fondu
+            t = min(1.0, (pygame.time.get_ticks() - f["debut"]) / f["duree"])
+            if f["entrant"] is not None:
+                f["entrant"].set_volume(t * self.volume)
+            if f["sortant"] is not None:
+                f["sortant"].set_volume(f["vol_sortant"] * (1.0 - t))
+            if t >= 1.0:
+                self._terminer_fondu()
+            return
+
+        # Boucle sans coupure : le début de la piste recouvre sa fin.
+        if self._piste is not None and self._duree_piste > self.fondu_ms * 2:
+            if pygame.time.get_ticks() - self._debut_lecture >= self._duree_piste - self.fondu_ms:
+                self._boucler()
+
+    def arreter(self, fondu=True):
+        """Arrête la musique, avec un fondu de sortie si demandé."""
+        if not self.actif or self._piste is None:
+            self._terminer_fondu()
+            return
+        self._terminer_fondu()
+        sortant = self._canaux[self._actif]
+        if fondu:
+            self._demarrer_fondu(None, sortant, sortant.get_volume())
+        else:
+            sortant.stop()
+        self._piste = None
+        self._actif = 1 - self._actif
