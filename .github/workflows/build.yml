@@ -10,7 +10,7 @@ jobs:
     runs-on: windows-latest
     defaults:
       run:
-        working-directory: Jumpsaw_V6
+        working-directory: jumpsaw_V12
 
     steps:
       - name: Récupérer le code
@@ -21,8 +21,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Installer Pygame et PyInstaller
-        run: pip install pygame pyinstaller
+      - name: Installer les dépendances et PyInstaller
+        run: |
+          if exist requirements_jumpsaw.txt (pip install -r requirements_jumpsaw.txt) else (pip install pygame)
+          pip install pyinstaller
 
       - name: Compiler en EXE
         run: pyinstaller --onefile --noconsole --name Jumpsaw --add-data "assets;assets" main.py
@@ -31,4 +33,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Jumpsaw-Windows
-          path: Jumpsaw_V6/dist/Jumpsaw.exe
+          path: jumpsaw_V12/dist/Jumpsaw.exe
