@@ -62,21 +62,21 @@ MAX_PIECES = 50
 JUMP_BUFFER = 8
 COYOTE_TIME = 7
 
-INTERVALLE_DEPART = 90
-INTERVALLE_MIN = 30
-VITESSE_DEPART = 3.0
-VITESSE_MAX = 6.2
+INTERVALLE_DEPART = 95
+INTERVALLE_MIN = 34
+VITESSE_DEPART = 2.8
+VITESSE_MAX = 5.6
 
 FILET_DELAI_MIN = 480
 FILET_DELAI_MAX = 840
 
-WAVE_DELAI_MIN = 95
-WAVE_DELAI_MAX = 165
-WAVE_VITESSE_BASE = 14.5
-MAX_WAVES_SIMULTANEES = 3
+WAVE_DELAI_MIN = 105
+WAVE_DELAI_MAX = 175
+WAVE_VITESSE_BASE = 12.5
+MAX_WAVES_SIMULTANEES = 2
 
-CHANCE_ANCRE_RARE = 0.0018
-DELAI_MIN_ANCRE_RARE = 900
+CHANCE_ANCRE_RARE = 0.0015
+DELAI_MIN_ANCRE_RARE = 960
 
 BIOMES = [
     {"nom": "Eaux claires", "fond": "Background_clair.png"},
@@ -95,7 +95,7 @@ ELECTRIQUE = [(255, 255, 120), (150, 230, 255), (255, 255, 255)]
 HAUT = (1.05 * math.pi, 1.95 * math.pi)
 BAS = (0.1 * math.pi, 0.9 * math.pi)
 
-MAX_ENNEMIS_HORS_HARPON = 6
+MAX_ENNEMIS_HORS_HARPON = 5
 
 
 class Joueur:
@@ -387,7 +387,7 @@ class Hamecon:
 class Doublamecon(Hamecon):
     """Double hameçon légèrement attiré vers le joueur tant qu'il n'a pas touché le sol."""
 
-    ATTRACTION_X = 0.085
+    ATTRACTION_X = 0.065
 
     def __init__(self, vitesse, echelle=1.0):
         super().__init__(
@@ -403,7 +403,7 @@ class Doublamecon(Hamecon):
             dx = joueur.rect.centerx - self.x
             if abs(dx) > 4:
                 self.vx += math.copysign(self.ATTRACTION_X, dx)
-                vitesse_max_x = abs(self.vy) * 0.75 + 1.8
+                vitesse_max_x = abs(self.vy) * 0.7 + 1.6
                 self.vx = max(-vitesse_max_x, min(vitesse_max_x, self.vx))
         super().deplacer(joueur=joueur)
 
@@ -411,8 +411,8 @@ class Doublamecon(Hamecon):
 class Luminohamecon(Hamecon):
     """Hameçon de la Fosse marine : visible quand il est électro, allumé ou dans la lumière du joueur."""
 
-    DUREE_BRILLE = 90
-    DUREE_ETEINT = 180
+    DUREE_BRILLE = 95
+    DUREE_ETEINT = 175
 
     def __init__(self, vitesse, echelle=1.0):
         self.allume = True
@@ -461,8 +461,8 @@ class Luminohamecon(Hamecon):
 class Filet:
     """Obstacle horizontal (filet ou wave) avec alerte puis balayage latéral."""
 
-    DUREE_ALERTE = 85
-    VITESSE = 10.5
+    DUREE_ALERTE = 90
+    VITESSE = 9.5
 
     def __init__(
         self,
@@ -545,11 +545,11 @@ class Filet:
 class Wave(Filet):
     """Vague rapide de la zone corail et de la fosse marine."""
 
-    DUREE_ALERTE = 50
+    DUREE_ALERTE = 55
     VITESSE = WAVE_VITESSE_BASE
 
     def __init__(self, direction=None, multiplicateur_vitesse=1.0):
-        hauteur_wave = random.randint(120, HAUTEUR)
+        hauteur_wave = random.randint(135, HAUTEUR)
         super().__init__(
             direction=direction,
             multiplicateur_vitesse=multiplicateur_vitesse,
@@ -687,7 +687,6 @@ class Jeu:
         self.buffer_code_secret = ""
         self.dernier_boss_combattu = Pecheur
 
-        # États de victoire après un boss
         self.victoire_boss_nom = None
         self.fin_demo_active = False
         self.nom_joueur_classement = ""
@@ -838,6 +837,7 @@ class Jeu:
 
         self.victoire_boss_nom = None
         self.fin_demo_active = False
+        self.nom_joueur_classement = ""
         self.score_enregistre_classement = False
 
         self.hamecons_detruits = 0
@@ -875,7 +875,7 @@ class Jeu:
             self._appliquer_fond_biome()
             self._activer_boss_direct(Crabocrado, label_override="CODE B2C : CRABOCRADO !")
             return True
-        if code == "b2m" or code == "b3m":
+        if code in ("b2m", "b3m"):
             self.etat.nb_games = max(self.etat.nb_games, 15)
             self.etat.biome_index = 2
             self._appliquer_fond_biome()
@@ -932,7 +932,6 @@ class Jeu:
             self.score_enregistre_classement = True
 
     def gerer_evenement(self, event):
-        # Gestion prioritaire de l'écran de victoire de boss / fin de démo
         if self.victoire_boss_nom is not None:
             if self.fin_demo_active:
                 if event.type == pygame.KEYDOWN:
@@ -962,7 +961,6 @@ class Jeu:
                         return self._terminer_ecran_victoire_vers_menu()
                 return None
 
-            # Victoire sur un boss hors fin de démo (Pêcheur, Crabocrado...)
             if event.type == pygame.KEYDOWN and event.key in (pygame.K_RETURN, pygame.K_SPACE):
                 return self._terminer_ecran_victoire_vers_menu()
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -1147,28 +1145,29 @@ class Jeu:
 
     def parametres_difficulte(self):
         secondes = self.temps / 60.0
-        progression = min(1.0, secondes / 110.0 + self.score / 220.0)
-        facteur_app = 1.0 + self.bonus_apparitions * 0.2
+        progression = min(1.0, secondes / 120.0 + self.score / 260.0)
+        facteur_app = 1.0 + self.bonus_apparitions * 0.12
         intervalle = max(
-            18,
+            24,
             round((INTERVALLE_DEPART - (INTERVALLE_DEPART - INTERVALLE_MIN) * progression) / facteur_app),
         )
         vitesse_base = VITESSE_DEPART + (VITESSE_MAX - VITESSE_DEPART) * progression
-        vitesse = vitesse_base * self.multiplicateur_vitesse_ennemis * self.etat.stats.mult_vitesse_ennemis
+        vitesse = vitesse_base * min(1.4, self.multiplicateur_vitesse_ennemis) * self.etat.stats.mult_vitesse_ennemis
         return intervalle, vitesse
 
     def spawn_hamecon(self, vitesse, autoriser_bombe=False):
         if self.compter_ennemis_hors_harpon() >= self.MAX_ENNEMIS_HORS_HARPON:
             return
         echelle = self.etat.stats.echelle_scie
-        est_bombe = autoriser_bombe and (random.random() < 0.35)
+        est_bombe = autoriser_bombe and (random.random() < 0.62)  # avant : 0.40
+
 
         if est_bombe:
             self.hamecons.append(Hamecon(vitesse, echelle=echelle, est_bombe=True))
             return
 
         if self.biome_actuel["nom"] == "Récif corallien":
-            self.hamecons.append(Doublamecon(vitesse * 1.05, echelle=echelle))
+            self.hamecons.append(Doublamecon(vitesse, echelle=echelle))
             return
 
         if self.est_fosse_marine:
@@ -1186,7 +1185,8 @@ class Jeu:
         return Pecheur(multiplicateur_vitesse=vitesse_boss)
 
     def _activer_boss_direct(self, classe_boss, label_override=None):
-        vitesse_boss = self.multiplicateur_vitesse_ennemis * self.etat.stats.mult_vitesse_ennemis
+        vitesse_boss = min(1.55, self.multiplicateur_vitesse_ennemis * 1.15 * self.etat.stats.mult_vitesse_ennemis)
+
         self.boss = classe_boss(multiplicateur_vitesse=vitesse_boss)
         self.dernier_boss_combattu = classe_boss
         self.perdu = False
@@ -1199,7 +1199,8 @@ class Jeu:
 
     def verifier_apparition_boss(self):
         if self.boss is None and self.etat.nb_games > 0 and self.etat.nb_games % 5 == 0:
-            vitesse_boss = self.multiplicateur_vitesse_ennemis * self.etat.stats.mult_vitesse_ennemis
+            vitesse_boss = min(1.55, self.multiplicateur_vitesse_ennemis * 1.15 * self.etat.stats.mult_vitesse_ennemis)
+
             boss_instance = self._creer_boss_pour_biome(vitesse_boss)
             self.boss = boss_instance
             self.dernier_boss_combattu = type(boss_instance)
@@ -1211,7 +1212,7 @@ class Jeu:
             boss_vaincu = self.boss
             self.boss = None
             self.boss_battus += 1
-            self.multiplicateur_vitesse_ennemis *= 1.18
+            self.multiplicateur_vitesse_ennemis = min(1.35, self.multiplicateur_vitesse_ennemis * 1.08)
             self.bonus_apparitions += 1
             self.score += 50
 
@@ -1239,7 +1240,7 @@ class Jeu:
             if not h.destuctible or h in self.franchis:
                 continue
             if j.bottom <= h.rect.centery:
-                marge = (j.width + h.rect.width) * 0.55
+                marge = (j.width + h.rect.width) * 0.58
                 if abs(j.centerx - h.rect.centerx) <= marge:
                     self.franchis.add(h)
                     h.set_condamne(True)
@@ -1262,7 +1263,7 @@ class Jeu:
             cx, cy = h.rect.center
 
             if h.est_bombe and self.boss is not None:
-                degats = stats.degats_bombe_boss
+                degats = max(1, stats.degats_bombe_boss)
                 self.boss.subir_degats(degats)
                 self.texte(cx, cy - 28, f"-{degats} PV BOSS !", (255, 80, 80), grand=True)
 
@@ -1335,7 +1336,7 @@ class Jeu:
         if self._harpon_present() or self.compter_ennemis_hors_harpon() >= self.MAX_ENNEMIS_HORS_HARPON:
             return
         if len(self.waves) < MAX_WAVES_SIMULTANEES:
-            mult_ennemis = self.multiplicateur_vitesse_ennemis * self.etat.stats.mult_vitesse_ennemis
+            mult_ennemis = min(1.3, self.multiplicateur_vitesse_ennemis * self.etat.stats.mult_vitesse_ennemis)
             self.waves.append(Wave(self.direction_wave, mult_ennemis))
             self.direction_wave = -self.direction_wave
 
@@ -1408,7 +1409,7 @@ class Jeu:
                 self.timer_pile = self.etat.stats.intervalle_pile
 
         intervalle, vitesse = self.parametres_difficulte()
-        mult_ennemis = self.multiplicateur_vitesse_ennemis * self.etat.stats.mult_vitesse_ennemis
+        mult_ennemis = min(1.35, self.multiplicateur_vitesse_ennemis * self.etat.stats.mult_vitesse_ennemis)
 
         if self._harpon_present():
             self._purger_hors_harpon()
@@ -1416,7 +1417,7 @@ class Jeu:
         if not self._harpon_present():
             self.prochain_hamecon -= 1
             if self.prochain_hamecon <= 0:
-                nb_spawns = 1 + (self.bonus_apparitions // 2)
+                nb_spawns = 1 + (self.bonus_apparitions // 3)
                 for _ in range(nb_spawns):
                     self.spawn_hamecon(vitesse, autoriser_bombe=(self.boss is not None))
                 self.prochain_hamecon = intervalle
@@ -1532,7 +1533,6 @@ class Jeu:
             surface.blit(t3, t3.get_rect(centerx=cadre.centerx, top=cadre.top + 90))
             surface.blit(t4, t4.get_rect(centerx=cadre.centerx, top=cadre.top + 124))
 
-            # Champ texte pour le nom
             pygame.draw.rect(surface, (12, 12, 34), self.rect_input_nom, border_radius=6)
             pygame.draw.rect(surface, (255, 225, 90), self.rect_input_nom, 2, border_radius=6)
             curseur = "_" if (pygame.time.get_ticks() // 450) % 2 == 0 and not self.score_enregistre_classement else ""
@@ -1541,7 +1541,6 @@ class Jeu:
                                           COULEUR_TEXTE if self.nom_joueur_classement else (130, 140, 170))
             surface.blit(surf_nom, surf_nom.get_rect(center=self.rect_input_nom.center))
 
-            # Bouton d'enregistrement
             if self.score_enregistre_classement:
                 coul_val = (45, 130, 75)
                 lbl_val = "Ajouté au classement !"
@@ -1552,7 +1551,6 @@ class Jeu:
             surf_val = self.police_petite.render(lbl_val, True, (255, 255, 255))
             surface.blit(surf_val, surf_val.get_rect(center=self.rect_btn_valider_nom.center))
 
-            # Bouton retour au menu
             coul_menu = (90, 90, 150) if self.rect_btn_menu_victoire.collidepoint(souris) else (60, 60, 110)
             pygame.draw.rect(surface, coul_menu, self.rect_btn_menu_victoire, border_radius=8)
             surf_menu = self.police_petite.render("Retour au menu", True, COULEUR_TEXTE)

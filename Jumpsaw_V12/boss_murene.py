@@ -6,23 +6,23 @@ from sprites import charger
 
 
 class AncreElecDiagonale:
-    """Ancre électrique visant le milieu de la ligne entre son départ et le joueur, orientée selon sa direction (315° = droite par défaut)."""
+    """Ancre électrique avec alerte claire et vitesse modérée."""
 
-    DUREE_ALERTE = 36
+    DUREE_ALERTE = 52
     ANGLE_SPRITE_DROITE = 315.0
 
     def __init__(self, direction, multiplicateur_vitesse=1.0, index_dans_salve=0, cible_joueur=None):
         self.direction = 1 if direction >= 0 else -1
-        self.base_sprite = charger("ancre_elec.png", 1.6)
+        self.base_sprite = charger("ancre_elec.png", 1.5)
         self.multiplicateur_vitesse = multiplicateur_vitesse
-        self.vitesse = 7.6 * 3 * multiplicateur_vitesse
+        self.vitesse = 6.2 * multiplicateur_vitesse
 
         if self.direction == 1:
-            start_x = random.randint(20, max(21, LARGEUR // 2)) - index_dans_salve * 22
+            start_x = random.randint(25, max(26, LARGEUR // 2)) - index_dans_salve * 28
         else:
-            start_x = random.randint(LARGEUR // 2, max(LARGEUR // 2 + 1, LARGEUR - 20)) + index_dans_salve * 22
+            start_x = random.randint(LARGEUR // 2, max(LARGEUR // 2 + 1, LARGEUR - 25)) + index_dans_salve * 28
 
-        start_y = 65 + index_dans_salve * 24
+        start_y = 68 + index_dans_salve * 28
         self.x = float(start_x)
         self.y = float(start_y)
 
@@ -39,7 +39,7 @@ class AncreElecDiagonale:
         self.vx = (dx / dist) * self.vitesse
         self.vy = (dy / dist) * self.vitesse
 
-        self.alerte = self.DUREE_ALERTE + index_dans_salve * 6
+        self.alerte = self.DUREE_ALERTE + index_dans_salve * 10
         self.age = 0
         self._maj_sprite()
 
@@ -84,8 +84,8 @@ class AncreElecDiagonale:
     def dessiner(self, surface):
         if self.en_alerte:
             if (self.age // 4) % 2 == 0:
-                end_x = self.x + self.vx * 24
-                end_y = self.y + self.vy * 24
+                end_x = self.x + self.vx * 20
+                end_y = self.y + self.vy * 20
                 pygame.draw.line(surface, (110, 220, 255), (round(self.x), round(self.y)), (round(end_x), round(end_y)), 2)
             apercu = self.image.copy()
             apercu.set_alpha(135)
@@ -95,10 +95,10 @@ class AncreElecDiagonale:
 
 
 class AntenneSol:
-    """Antenne qui sort du sol au début des électrohameçons et y rentre à la fin."""
+    """Antenne qui sort du sol et absorbe les électrohameçons pour infliger des dégâts à la Murène."""
 
     def __init__(self, x_centre=None):
-        self.image = charger("antenne.png", 1.7)
+        self.image = charger("antenne.png", 1.85)
         self.mask = pygame.mask.from_surface(self.image)
         self.hauteur_totale = self.image.get_height()
         self.x = x_centre if x_centre is not None else LARGEUR // 2
@@ -121,11 +121,11 @@ class AntenneSol:
 
     def mettre_a_jour(self):
         if self.etat == "sortie":
-            self.progression = min(1.0, self.progression + 0.08)
+            self.progression = min(1.0, self.progression + 0.10)
             if self.progression >= 1.0:
                 self.etat = "actif"
         elif self.etat == "rentree":
-            self.progression = max(0.0, self.progression - 0.07)
+            self.progression = max(0.0, self.progression - 0.08)
             if self.progression <= 0.0:
                 self.etat = "termine"
         self.rect = self._calculer_rect()
@@ -150,16 +150,16 @@ class AntenneSol:
 
 
 class Electrohamecon:
-    """Électrohameçon qui tourne rapidement en orbite autour du joueur puis fonce vers lui."""
+    """Électrohameçon qui orbite doucement puis fonce vers le joueur."""
 
-    DELAI_SECURITE_JOUEUR = 180
+    DELAI_SECURITE_JOUEUR = 120
 
     def __init__(self, angle_depart, rayon_orbite=68, duree_orbite=75):
         self.image = charger("electramecon.png", 1.5)
         self.mask = pygame.mask.from_surface(self.image)
         self.angle = angle_depart
         self.rayon = rayon_orbite
-        self.vitesse_angulaire = 0.24 / 5.0
+        self.vitesse_angulaire = 0.05
         self.duree_orbite = duree_orbite
         self.age = 0
         self.phase = "orbite"
@@ -174,7 +174,7 @@ class Electrohamecon:
         jx, jy = joueur.rect.center
         if self.phase == "orbite":
             self.angle += self.vitesse_angulaire
-            rayon_actuel = max(34.0, self.rayon - self.age * 0.25)
+            rayon_actuel = max(38.0, self.rayon - self.age * 0.22)
             self.x = jx + math.cos(self.angle) * rayon_actuel
             self.y = jy + math.sin(self.angle) * rayon_actuel
             if self.age >= self.duree_orbite:
@@ -182,7 +182,7 @@ class Electrohamecon:
                 dx = jx - self.x
                 dy = jy - self.y
                 dist = max(1.0, math.hypot(dx, dy))
-                vitesse_charge = 7.8 / 5.0
+                vitesse_charge = 2.1
                 self.vx = (dx / dist) * vitesse_charge
                 self.vy = (dy / dist) * vitesse_charge
         else:
@@ -216,20 +216,20 @@ class Electrohamecon:
 
 
 class Murene:
-    """Boss de la zone 3 (Fosse marine) : Murène."""
+    """Boss de la zone 3 (Fosse marine) : Murène (équilibrée et plus facile)."""
 
-    PV_MAX = 30
+    PV_MAX = 12
 
     def __init__(self, multiplicateur_vitesse=1.0):
         self.nom = "Murène"
         self.fond_nom = "murene.png"
         self.pv = self.PV_MAX
-        self.multiplicateur_vitesse = multiplicateur_vitesse
+        self.multiplicateur_vitesse = min(1.2, max(0.75, multiplicateur_vitesse * 0.8))
         self.police = pygame.font.Font(None, 24)
         self.rect_boss = pygame.Rect(LARGEUR // 2 - 40, 72, 80, 40)
 
         self.pattern_actuel = None
-        self.cooldown_pattern = 45
+        self.cooldown_pattern = 65
         self.invuln_timer = 0
         self._dernier_pattern = None
 
@@ -239,8 +239,6 @@ class Murene:
 
         self.antenne = None
         self.electrohamecons = []
-        self.vagues_spawn_restantes = 0
-        self.delai_prochaine_vague = 0
         self.hamecons_spawn_restantes = 0
         self.delai_prochain_hamecon = 0
 
@@ -252,7 +250,7 @@ class Murene:
         if self.invuln_timer > 0 or self.est_vaincu:
             return False
         self.pv = max(0, self.pv - degats)
-        self.invuln_timer = 15
+        self.invuln_timer = 10
         return True
 
     def choisir_pattern(self):
@@ -266,10 +264,10 @@ class Murene:
         return choix
 
     def _lancer_salve_ancres_elec(self, cible_joueur=None):
-        nb_ancres = min(4, random.randint(2, 4))
+        nb_ancres = random.randint(1, 2)
         direction = random.choice([-1, 1])
         for i in range(nb_ancres):
-            if len(self.ancres_elec) < 4:
+            if len(self.ancres_elec) < 2:
                 self.ancres_elec.append(
                     AncreElecDiagonale(
                         direction,
@@ -282,15 +280,13 @@ class Murene:
     def _demarrer_electrohamecons(self, jeu, vit):
         self.antenne = AntenneSol(x_centre=LARGEUR // 2)
         self.electrohamecons.clear()
-        nb_electros = 5
+        nb_electros = 4
         for i in range(nb_electros):
             angle = (2 * math.pi * i) / nb_electros
-            self.electrohamecons.append(Electrohamecon(angle, rayon_orbite=70 + i * 6, duree_orbite=68 + i * 8))
+            self.electrohamecons.append(Electrohamecon(angle, rayon_orbite=68 + i * 5, duree_orbite=65 + i * 6))
 
-        self.hamecons_spawn_restantes = 3
-        self.delai_prochain_hamecon = 25
-        self.vagues_spawn_restantes = 2
-        self.delai_prochaine_vague = 20
+        self.hamecons_spawn_restantes = 2
+        self.delai_prochain_hamecon = 35
 
     def mettre_a_jour(self, jeu):
         if self.invuln_timer > 0:
@@ -303,7 +299,7 @@ class Murene:
                 self.pattern_actuel = choix
                 _, vit = jeu.parametres_difficulte()
                 if choix == "ancres_elec":
-                    self.salves_restantes = random.randint(2, 4) - 1
+                    self.salves_restantes = 1
                     self.delai_prochaine_salve = 0
                     self._lancer_salve_ancres_elec(jeu.joueur.rect.center)
                 elif choix == "electrohamecons":
@@ -322,7 +318,7 @@ class Murene:
             if not self.ancres_elec:
                 if self.salves_restantes > 0:
                     if self.delai_prochaine_salve <= 0:
-                        self.delai_prochaine_salve = 24
+                        self.delai_prochaine_salve = 36
                     else:
                         self.delai_prochaine_salve -= 1
                         if self.delai_prochaine_salve <= 0:
@@ -330,7 +326,7 @@ class Murene:
                             self._lancer_salve_ancres_elec(jeu.joueur.rect.center)
                 else:
                     self.pattern_actuel = None
-                    self.cooldown_pattern = 80
+                    self.cooldown_pattern = 100
 
         elif self.pattern_actuel == "electrohamecons":
             _, vit = jeu.parametres_difficulte()
@@ -340,16 +336,8 @@ class Murene:
                     self.delai_prochain_hamecon -= 1
                 else:
                     self.hamecons_spawn_restantes -= 1
-                    jeu.hamecons.append(jeu.Hamecon(vit, echelle=jeu.etat.stats.echelle_scie, est_bombe=False))
-                    self.delai_prochain_hamecon = 45
-
-            if self.vagues_spawn_restantes > 0:
-                if self.delai_prochaine_vague > 0:
-                    self.delai_prochaine_vague -= 1
-                else:
-                    self.vagues_spawn_restantes -= 1
-                    jeu.ajouter_wave_boss()
-                    self.delai_prochaine_vague = 55
+                    jeu.hamecons.append(jeu.Hamecon(min(vit * 0.85, 4.2), echelle=jeu.etat.stats.echelle_scie, est_bombe=True))
+                    self.delai_prochain_hamecon = 48
 
             if self.antenne is not None:
                 self.antenne.mettre_a_jour()
@@ -359,8 +347,8 @@ class Murene:
 
                 if self.antenne is not None and self.antenne.touche_projectile(eh.rect, eh.mask):
                     self.electrohamecons.remove(eh)
-                    if self.subir_degats(1):
-                        jeu.texte(self.rect_boss.centerx, self.rect_boss.bottom + 10, "ANTENNE ! -1 PV BOSS", (110, 245, 255), grand=True)
+                    if self.subir_degats(2):
+                        jeu.texte(self.rect_boss.centerx, self.rect_boss.bottom + 10, "ANTENNE ! -2 PV BOSS", (110, 245, 255), grand=True)
                         jeu.tremblement.secouer(6)
                     continue
 
@@ -380,10 +368,10 @@ class Murene:
                     if self.antenne.etat == "termine":
                         self.antenne = None
                         self.pattern_actuel = None
-                        self.cooldown_pattern = 90
+                        self.cooldown_pattern = 100
                 else:
                     self.pattern_actuel = None
-                    self.cooldown_pattern = 90
+                    self.cooldown_pattern = 100
 
     def dessiner(self, surface):
         if self.antenne is not None:

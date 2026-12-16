@@ -9,7 +9,7 @@ from etat import Etat
 from menu_V3 import Menu
 from jeu import Jeu
 from arene_V2 import Arene
-from shop import Shop
+from shop import Shop 
 from sons import Musique
 
 ecran = pygame.display.set_mode((LARGEUR, HAUTEUR))

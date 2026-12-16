@@ -54,7 +54,6 @@ class Arene:
             if obj.y - obj.rayon < LIMITE_DEATH_ZONE:
                 self.objets.remove(obj)
                 self.etat.score -= 50
-                print("Objet détruit par la death zone !")
 
     def augmenter_quota(self):
         if self.etat.quota == 0:

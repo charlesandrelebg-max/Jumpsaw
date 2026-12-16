@@ -8,15 +8,15 @@ from sprites import charger
 class Harpon:
     """Harpon qui s'aligne en haut de l'écran puis tombe verticalement."""
 
-    def __init__(self, x, vitesse, est_rapide=False, delai_chute=45):
+    def __init__(self, x, vitesse, est_rapide=False, delai_chute=42):
         nom = "harpon_flash.png" if est_rapide else "harpon.png"
         self.image = charger(nom, 1.5)
         self.rect = self.image.get_rect(midtop=(round(x), 55))
         self.mask = pygame.mask.from_surface(self.image)
         if est_rapide:
-            self.vitesse = vitesse * 2.0
+            self.vitesse = vitesse * 1.85
         else:
-            self.vitesse = vitesse * 0.75
+            self.vitesse = vitesse * 1.10
         self.est_rapide = est_rapide
         self.delai_chute = delai_chute
         self.age = 0
@@ -57,9 +57,9 @@ class Harpon:
 
 
 class Ancre:
-    """Ancre qui tombe à une position horizontale aléatoire."""
+    """Ancre qui tombe rapidement à une position horizontale aléatoire."""
 
-    DUREE_ALERTE = 55
+    DUREE_ALERTE = 52
     VITESSE_CHUTE = 14.0
 
     def __init__(self):
@@ -115,16 +115,16 @@ class Ancre:
 
 
 class Pecheur:
-    """Boss 'Le Pêcheur' : un seul panel d'attaque actif à la fois."""
+    """Boss 'Le Pêcheur' : version plus nerveuse avec harpons rapides et bombes fréquentes."""
 
-    PV_MAX = 10
-    DELAI_MIN_BOMBE = 12.0
+    PV_MAX = 12
+    DELAI_MIN_BOMBE = 3.5
 
     def __init__(self, multiplicateur_vitesse=1.0):
         self.nom = "Le Pêcheur"
         self.fond_nom = "pecheur_3.png"
         self.pv = self.PV_MAX
-        self.multiplicateur_vitesse = multiplicateur_vitesse
+        self.multiplicateur_vitesse = min(1.60, max(1.0, multiplicateur_vitesse * 1.10))
         self.police = pygame.font.Font(None, 24)
 
         self.harpons = []
@@ -138,7 +138,7 @@ class Pecheur:
         self.ancre_sequence = None
 
         self.ancre = None
-        self.cooldown_pattern = 50
+        self.cooldown_pattern = 45
         self.pattern_actuel = None
         self.invuln_timer = 0
         self.dernier_temps_bombe = 0.0
@@ -152,7 +152,7 @@ class Pecheur:
         if self.invuln_timer > 0 or self.est_vaincu:
             return False
         self.pv = max(0, self.pv - degats)
-        self.invuln_timer = 15
+        self.invuln_timer = 12
         return True
 
     def _peut_lancer_bombe(self):
@@ -163,7 +163,6 @@ class Pecheur:
         return True
 
     def choisir_pattern(self):
-        # Un seul panel d'attaque à la fois : harpons, sequence_hamecons ou ancre
         options = ["harpons", "sequence_hamecons", "ancre"]
         if self._dernier_pattern in options and len(options) > 1:
             candidats = [p for p in options if p != self._dernier_pattern]
@@ -174,24 +173,17 @@ class Pecheur:
         return choix
 
     def _spawn_salve_harpons(self):
-        """Salve contenant au minimum 4 harpons de chaque couleur (normal et flash)."""
+        """Salve plus dense et plus rapide."""
         self.harpons.clear()
         vitesse_base = 4.2 * self.multiplicateur_vitesse
         largeur_harpon = charger("harpon.png", 1.5).get_width()
-        pas = max(largeur_harpon + 48, 75)
+        pas = max(largeur_harpon + 48, 76)
         positions_x = list(range(pas // 2, LARGEUR, pas))
         if not positions_x:
-            return
+            positions_x = [LARGEUR // 4, LARGEUR // 2, (3 * LARGEUR) // 4]
 
-        min_par_couleur = 4
-        total_min = min_par_couleur * 2
-        if len(positions_x) < total_min:
-            positions_x = [
-                round((i + 0.5) * LARGEUR / total_min) for i in range(total_min)
-            ]
-
-        nb_normaux = random.randint(min_par_couleur, max(min_par_couleur, len(positions_x) - min_par_couleur))
-        nb_flash = random.randint(min_par_couleur, max(min_par_couleur, len(positions_x) - nb_normaux))
+        nb_normaux = min(len(positions_x), random.randint(2, 4))
+        nb_flash = min(max(0, len(positions_x) - nb_normaux), random.randint(2, 4))
         choisis = random.sample(positions_x, k=min(len(positions_x), nb_normaux + nb_flash))
         random.shuffle(choisis)
 
@@ -199,26 +191,20 @@ class Pecheur:
         xs_flash = choisis[nb_normaux:nb_normaux + nb_flash]
 
         for x in xs_normaux:
-            self.harpons.append(Harpon(x, vitesse_base, est_rapide=False, delai_chute=52))
+            self.harpons.append(Harpon(x, vitesse_base, est_rapide=False, delai_chute=48))
         for x in xs_flash:
-            self.harpons.append(Harpon(x, vitesse_base, est_rapide=True, delai_chute=30))
+            self.harpons.append(Harpon(x, vitesse_base, est_rapide=True, delai_chute=32))
 
     def _demarrer_sequence_hamecons(self, jeu, vit):
-        """Séquence d'hameçons avec 2 à 3 bombes max, et possibilité de filet horizontal + ancre durant cette partie."""
+        """Séquence d'hameçons plus soutenue avec 3 à 5 bombes."""
         self.sequence_hamecons_active = True
-        self.bombes_restantes_sequence = random.randint(2, 3)
-        self.hamecons_restants_sequence = random.randint(5, 8)
+        self.bombes_restantes_sequence = random.randint(3, 5)
+        self.hamecons_restants_sequence = random.randint(6, 8)
         self.delai_prochain_hamecon = 0
-        self.ancre_sequence = Ancre()
+        self.ancre_sequence = None
 
-        # Déclenche un filet horizontal (et non vertical) durant cette partie si disponible
-        if jeu.filet is None and hasattr(jeu, "Filet"):
-            mult_ennemis = jeu.multiplicateur_vitesse_ennemis * jeu.etat.stats.mult_vitesse_ennemis
-            jeu.filet = jeu.Filet(jeu.direction_filet, mult_ennemis)
-            jeu.direction_filet = -jeu.direction_filet
-
-        # Spawn immédiat du premier hameçon
-        self._spawn_element_sequence(jeu, vit)
+        vitesse_boss = min(vit * 1.10, 5.4)
+        self._spawn_element_sequence(jeu, vitesse_boss)
 
     def _spawn_element_sequence(self, jeu, vit):
         if self.hamecons_restants_sequence <= 0:
@@ -250,7 +236,7 @@ class Pecheur:
                 _, vit = jeu.parametres_difficulte()
 
                 if choix == "harpons":
-                    self.salves_harpons_restantes = random.randint(1, 5) - 1
+                    self.salves_harpons_restantes = 1
                     self.delai_prochaine_salve = 0
                     self._spawn_salve_harpons()
                 elif choix == "sequence_hamecons":
@@ -279,7 +265,7 @@ class Pecheur:
                             self._spawn_salve_harpons()
                 else:
                     self.pattern_actuel = None
-                    self.cooldown_pattern = 85
+                    self.cooldown_pattern = 65
 
         elif self.pattern_actuel == "sequence_hamecons":
             _, vit = jeu.parametres_difficulte()
@@ -287,7 +273,7 @@ class Pecheur:
                 if self.delai_prochain_hamecon > 0:
                     self.delai_prochain_hamecon -= 1
                 else:
-                    self._spawn_element_sequence(jeu, vit)
+                    self._spawn_element_sequence(jeu, min(vit * 1.10, 5.4))
                     self.delai_prochain_hamecon = 24
 
             if self.ancre_sequence is not None:
@@ -302,7 +288,7 @@ class Pecheur:
             if self.hamecons_restants_sequence <= 0 and self.ancre_sequence is None:
                 self.sequence_hamecons_active = False
                 self.pattern_actuel = None
-                self.cooldown_pattern = 95
+                self.cooldown_pattern = 70
 
         elif self.pattern_actuel == "ancre" and self.ancre is not None:
             self.ancre.mettre_a_jour()
@@ -313,7 +299,7 @@ class Pecheur:
             if self.ancre.est_finie():
                 self.ancre = None
                 self.pattern_actuel = None
-                self.cooldown_pattern = 90
+                self.cooldown_pattern = 65
 
     def dessiner(self, surface):
         for h in self.harpons:
