@@ -1391,6 +1391,14 @@ class Jeu:
             return
 
         self.temps += 1
+
+        if self.temps % 60 == 0:
+            self.score += 1 * self.etat.stats.multiplicateur_score
+            if self.etat.maj_meilleur_score(self.score):
+                if self.record_initial > 0 and not self.record_annonce:
+                    self.record_annonce = True
+                    self.texte(LARGEUR // 2, 130, "NOUVEAU RECORD !", (255, 225, 90), grand=True)
+
         etait_au_sol = self.joueur.au_sol
         touches = pygame.key.get_pressed()
         self.joueur.deplacer(touches, self.plateformes)

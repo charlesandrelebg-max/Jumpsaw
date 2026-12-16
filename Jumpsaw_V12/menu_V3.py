@@ -38,7 +38,14 @@ class Menu:
             y = rect.bottom + ecart
 
         self.afficher_classement = False
-        self.rect_btn_classement = pygame.Rect(LARGEUR // 2 - 95, y, 190, 34)
+        img_cl = charger("classement.png")
+        w_cl, h_cl = img_cl.get_size()
+        echelle_cl = max(1, min(64 // max(1, w_cl), 3))
+        self.img_classement = pygame.transform.scale(img_cl, (w_cl * echelle_cl, h_cl * echelle_cl))
+        self.img_classement_survol = self.img_classement.copy()
+        self.img_classement_survol.fill((55, 55, 55), special_flags=pygame.BLEND_RGB_ADD)
+
+        self.rect_btn_classement = self.img_classement.get_rect(topright=(LARGEUR - 20, 16))
         self.rect_popup_classement = pygame.Rect(LARGEUR // 2 - 175, HAUTEUR // 2 - 165, 350, 330)
         self.rect_fermer_classement = pygame.Rect(
             self.rect_popup_classement.centerx - 70,
@@ -137,11 +144,15 @@ class Menu:
             )
             surface.blit(survol if survole else image, rect)
 
-        coul_cl = COULEUR_BOUTON_SURVOL if self.rect_btn_classement.collidepoint(souris_pos) else COULEUR_BOUTON
-        pygame.draw.rect(surface, coul_cl, self.rect_btn_classement, border_radius=8)
-        pygame.draw.rect(surface, COULEUR_TEXTE, self.rect_btn_classement, 2, border_radius=8)
-        txt_cl = self.police_petite.render("Classement Démo", True, (255, 225, 90))
-        surface.blit(txt_cl, txt_cl.get_rect(center=self.rect_btn_classement.center))
+        survole_cl = (
+            not self.confirmation_ng
+            and not self.afficher_classement
+            and self.rect_btn_classement.collidepoint(souris_pos)
+        )
+        surface.blit(
+            self.img_classement_survol if survole_cl else self.img_classement,
+            self.rect_btn_classement,
+        )
 
         if self.afficher_classement:
             surface.blit(self.voile, (0, 0))
